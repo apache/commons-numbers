@@ -56,6 +56,9 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-221">
+        "Digamma/Trigamma": Update accuracy from single to double precision.
+      </action>
       <action dev="aherbert" type="fix" due-to="Alex Herbert, simpleqt">
         "DD": Correct longValue() truncation of values in (-1, 0) to 0 by correctly
         using a positive round-off low part when the high part is -1. Truncation
