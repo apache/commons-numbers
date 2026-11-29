@@ -88,15 +88,23 @@ final class BoostDigamma {
             x = 1 - x;
             // Argument reduction for tan:
             double remainder = x - Math.floor(x);
-            // Shift to negative if > 0.5:
-            if (remainder > HALF) {
-                remainder -= 1;
-            } else if (remainder == 0) {
-                // Digamma is undefined at negative integers.
-                // As x -> -n: digamma(x) -> +infty from one side and -infty from the other.
-                return Double.NaN;
+            // Update from the Boost method to handle half-integers.
+            // 1 / tan(pi z) = cos(pi z) / sin(pi z)
+            // As z -> 0.5, sin(pi z) -> 1
+            // 1 / tan(pi z) = cos(pi z)
+            // Neither is 0.0 at z=0.5 as pi is inexact.
+            // So only compute when not a half-integer.
+            if (remainder != HALF) {
+                // Shift to negative if > 0.5:
+                if (remainder > HALF) {
+                    remainder -= 1;
+                } else if (remainder == 0) {
+                    // Digamma is undefined at negative integers.
+                    // As x -> -n: digamma(x) -> +infty from one side and -infty from the other.
+                    return Double.NaN;
+                }
+                result = Math.PI / Math.tan(Math.PI * remainder);
             }
-            result = Math.PI / Math.tan(Math.PI * remainder);
         } else if (x == 0) {
             // Undefined at the pole:
             // As -x -> 0: digamma(x) -> +infty
