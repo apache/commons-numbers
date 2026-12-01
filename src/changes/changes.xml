@@ -56,6 +56,16 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="Amal Saidov">
+        "Fraction/BigFraction": Correct exception message for a negative epsilon
+        in the from(double, ...) factory method.
+      </action>
+      <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-220">
+        "DD": Use hardware supported FMA to accelerate the double-double (DD)
+        computation of multiplication round-off. This requires a Java HotSpot
+        virtual machine (VM) and can be deactivated using a system property to avoid
+        the small start-up cost of hardware detection.
+      </action>
       <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-221">
         "Digamma/Trigamma": Update accuracy from single to double precision.
       </action>
