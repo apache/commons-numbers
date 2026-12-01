@@ -180,6 +180,12 @@ class BigFractionTest {
         }
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(1.0, Double.NaN, maxIterations));
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(1.0, -1.0, maxIterations));
+        // The exception for a negative epsilon must report the epsilon value, not maxIterations.
+        final double negativeEpsilon = -1.0;
+        final IllegalArgumentException epsilonEx = Assertions.assertThrows(IllegalArgumentException.class,
+            () -> BigFraction.from(1.0, negativeEpsilon, maxIterations));
+        Assertions.assertTrue(epsilonEx.getMessage().contains(String.valueOf(negativeEpsilon)),
+            () -> "Epsilon exception message should report the epsilon value: " + epsilonEx.getMessage());
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(1.0, eps, 0));
         // Test a zero epsilon is allowed
         assertFraction(1, 1, BigFraction.from(1.0, 0, maxIterations));

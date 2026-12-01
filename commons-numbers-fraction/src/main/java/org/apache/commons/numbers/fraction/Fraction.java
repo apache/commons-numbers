@@ -309,7 +309,7 @@ public final class Fraction
         if (epsilon >= 0) {
             return new Fraction(value, epsilon, Integer.MIN_VALUE, maxIterations);
         }
-        throw new IllegalArgumentException("Epsilon must be positive: " + maxIterations);
+        throw new IllegalArgumentException("Epsilon must be positive: " + epsilon);
     }
 
     /**
