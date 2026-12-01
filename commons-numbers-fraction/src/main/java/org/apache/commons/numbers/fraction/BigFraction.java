@@ -331,7 +331,7 @@ public final class BigFraction
         if (epsilon >= 0) {
             return from(value, epsilon, Integer.MIN_VALUE, maxIterations);
         }
-        throw new IllegalArgumentException("Epsilon must be positive: " + maxIterations);
+        throw new IllegalArgumentException("Epsilon must be positive: " + epsilon);
     }
 
     /**
