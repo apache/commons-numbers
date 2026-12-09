@@ -31,18 +31,23 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 import org.openjdk.jmh.infra.Blackhole;
+import java.util.Arrays;
 import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
-import java.util.function.DoubleSupplier;
 import java.util.function.DoubleUnaryOperator;
 import java.util.function.Supplier;
-import java.util.stream.DoubleStream;
 
 /**
  * Executes a benchmark to estimate the speed of sin/cos operations.
- * This compares the Math implementation to FastMath. It would be possible
- * to adapt FastMath to compute sin/cos together as they both use a common
- * initial stage to map the value to the domain [0, pi/2).
+ * This compares the Math implementation to FastMath.
+ *
+ * <p>FastMath maps the argument to a quadrant and a remainder in [0, pi/2).
+ * The JDK reference implementation (fdlibm) evaluates a kernel on {@code |x| <= pi/4}
+ * and maps larger arguments to [-pi/4, pi/4]. The benchmark data is created
+ * with the magnitude in a range to separate the cost of the evaluation on the reduced
+ * domain from the cost of the argument reduction. The data order can be
+ * changed to measure the effect of branch prediction on the sign and the reduced
+ * quadrant of the argument.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
@@ -59,10 +64,10 @@ public class SinCosPerformance {
         Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 0.0, -0.0, Double.NaN};
 
     /**
-     * Contains the size of numbers.
+     * Contains an array of numbers.
      */
     @State(Scope.Benchmark)
-    public static class NumberSize {
+    public static class Numbers {
         /**
          * The size of the data.
          */
@@ -70,21 +75,34 @@ public class SinCosPerformance {
         private int size;
 
         /**
-         * Gets the size.
+         * The range of the magnitude {@code |x|} as "lower:upper"; or {@code edge} for
+         * the edge numbers {@code +/-inf, +/-0, nan}.
+         * Bounds can use the named values {@code pi}, {@code pi/2} and {@code pi/4}.
          *
-         * @return the size
+         * <p>Note: The double representations of pi, pi/2 and pi/4 are below the exact
+         * values. The upper bound is exclusive. A range with an upper bound of pi/4 creates
+         * values less than the exact pi/4.
          */
-        public int getSize() {
-            return size;
-        }
-    }
+        @Param({"0:pi/4", "pi/4:pi/2", "0:pi", "0:100", "0:1e8"})
+        private String range;
 
-    /**
-     * Contains an array of numbers.
-     */
-    public abstract static class BaseNumbers extends NumberSize {
+        /**
+         * The data order.
+         * <ul>
+         * <li>{@code signed}: random sign and random order.
+         * <li>{@code positive}: positive values in random order.
+         * <li>{@code sorted}: positive values in ascending order.
+         * </ul>
+         */
+        @Param({"signed", "positive", "sorted"})
+        private String order;
+
+        /** Seed for the random data. */
+        @Param({"12345"})
+        private long seed;
+
         /** The numbers. */
-        protected double[] numbers;
+        private double[] numbers;
 
         /**
          * Gets the numbers.
@@ -96,77 +114,53 @@ public class SinCosPerformance {
         }
 
         /**
-         * Create the complex numbers.
+         * Create the numbers.
          */
         @Setup
         public void setup() {
-            numbers = createNumbers(new SplittableRandom());
+            final SplittableRandom rng = new SplittableRandom(seed);
+            if ("edge".equals(range)) {
+                numbers = rng.ints(size, 0, EDGE_NUMBERS.length).mapToDouble(i -> EDGE_NUMBERS[i]).toArray();
+            } else {
+                final String[] parts = range.split(":");
+                if (parts.length != 2) {
+                    throw new IllegalStateException("Unknown range: " + range);
+                }
+                numbers = rng.doubles(size, parseBound(parts[0]), parseBound(parts[1])).toArray();
+            }
+            if ("signed".equals(order)) {
+                for (int i = 0; i < numbers.length; i++) {
+                    if (rng.nextBoolean()) {
+                        numbers[i] = -numbers[i];
+                    }
+                }
+            } else if ("sorted".equals(order)) {
+                Arrays.sort(numbers);
+            } else if (!"positive".equals(order)) {
+                throw new IllegalStateException("Unknown order: " + order);
+            }
             // Verify functions
             for (final double x : numbers) {
-                final double sin = Math.sin(x);
-                assertEquals(sin, FastMath.sin(x), 1, () -> "sin " + x);
-                final double cos = Math.cos(x);
-                assertEquals(cos, FastMath.cos(x), 1, () -> "cos " + x);
+                assertEquals(Math.sin(x), FastMath.sin(x), 1, () -> "sin " + x);
+                assertEquals(Math.cos(x), FastMath.cos(x), 1, () -> "cos " + x);
             }
         }
 
         /**
-         * Creates the numbers.
+         * Parse the bound of a range.
          *
-         * @param rng Random number generator.
-         * @return the random number
+         * @param s Bound.
+         * @return the bound
          */
-        protected abstract double[] createNumbers(SplittableRandom rng);
-    }
-
-    /**
-     * Contains an array of numbers.
-     */
-    @State(Scope.Benchmark)
-    public static class Numbers extends BaseNumbers {
-        /**
-         * The type of the data.
-         */
-        @Param({"pi", "pi/2", "random", "edge"})
-        private String type;
-
-        /** {@inheritDoc} */
-        @Override
-        protected double[] createNumbers(SplittableRandom rng) {
-            DoubleSupplier generator;
-            if ("pi".equals(type)) {
-                generator = () -> rng.nextDouble() * 2 * Math.PI - Math.PI;
-            } else if ("pi/2".equals(type)) {
-                generator = () -> rng.nextDouble() * Math.PI - Math.PI / 2;
-            } else if ("random".equals(type)) {
-                generator = () -> createRandomNumber(rng);
-            } else if ("edge".equals(type)) {
-                generator = () -> createEdgeNumber(rng);
-            } else {
-                throw new IllegalStateException("Unknown number type: " + type);
+        private static double parseBound(String s) {
+            if ("pi".equals(s)) {
+                return Math.PI;
+            } else if ("pi/2".equals(s)) {
+                return Math.PI / 2;
+            } else if ("pi/4".equals(s)) {
+                return Math.PI / 4;
             }
-            return DoubleStream.generate(generator).limit(getSize()).toArray();
-        }
-    }
-
-    /**
-     * Contains an array of uniform numbers.
-     */
-    @State(Scope.Benchmark)
-    public static class UniformNumbers extends BaseNumbers {
-        /**
-         * The range of the data.
-         *
-         * <p>Note: Representations of half-pi and pi are rounded down
-         * to ensure the value is less than the exact representation.
-         */
-        @Param({"1.57079", "3.14159", "10", "100", "1e4", "1e8", "1e16", "1e32"})
-        private double range;
-
-        /** {@inheritDoc} */
-        @Override
-        protected double[] createNumbers(SplittableRandom rng) {
-            return rng.doubles(getSize(), -range, range).toArray();
+            return Double.parseDouble(s);
         }
     }
 
@@ -182,29 +176,6 @@ public class SinCosPerformance {
         if (!Precision.equalsIncludingNaN(x, y, maxUlps)) {
             throw new AssertionError(msg.get() + ": " + x + " != " + y);
         }
-    }
-
-    /**
-     * Creates a random double number uniformly distributed over a range much larger than [-pi, pi].
-     * The data is a test of the reduction operation to convert a large number to the domain
-     * [0, pi/2).
-     *
-     * @param rng Random number generator.
-     * @return the random number
-     */
-    private static double createRandomNumber(SplittableRandom rng) {
-        return rng.nextDouble(-1e200, 1e200);
-    }
-
-    /**
-     * Creates a random double number that will be an edge case:
-     * {@code +/-inf, +/-0, nan}.
-     *
-     * @param rng Random number generator.
-     * @return the random number
-     */
-    private static double createEdgeNumber(SplittableRandom rng) {
-        return EDGE_NUMBERS[rng.nextInt(EDGE_NUMBERS.length)];
     }
 
     /**
@@ -234,22 +205,6 @@ public class SinCosPerformance {
     //
     // Benchmarks use function references to perform different operations on the numbers.
     // Tests show that explicit programming of the same benchmarks run in the same time.
-    // For reference examples are provided for sin(x).
-
-    /**
-     * Explicit benchmark without using a method reference.
-     * This is commented out as it exists for reference purposes.
-     *
-     * @param numbers Numbers.
-     * @param bh Data sink.
-     */
-    //@Benchmark
-    public void mathSin2(Numbers numbers, Blackhole bh) {
-        final double[] x = numbers.getNumbers();
-        for (int i = 0; i < x.length; i++) {
-            bh.consume(Math.sin(x[i]));
-        }
-    }
 
     /**
      * Baseline the JMH overhead for all the benchmarks that create numbers. All other
@@ -305,27 +260,5 @@ public class SinCosPerformance {
     @Benchmark
     public void fastMathCos(Numbers numbers, Blackhole bh) {
         apply(numbers.getNumbers(), FastMath::cos, bh);
-    }
-
-    /**
-     * Benchmark {@link Math#sin(double)} using a uniform range of numbers.
-     *
-     * @param numbers Numbers.
-     * @param bh Data sink.
-     */
-    @Benchmark
-    public void rangeMathSin(UniformNumbers numbers, Blackhole bh) {
-        apply(numbers.getNumbers(), Math::sin, bh);
-    }
-
-    /**
-     * Benchmark {@link FastMath#sin(double)} using a uniform range of numbers.
-     *
-     * @param numbers Numbers.
-     * @param bh Data sink.
-     */
-    @Benchmark
-    public void rangeFastMathSin(UniformNumbers numbers, Blackhole bh) {
-        apply(numbers.getNumbers(), FastMath::sin, bh);
     }
 }
