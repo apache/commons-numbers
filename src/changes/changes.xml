@@ -56,6 +56,12 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-222">
+        "Complex/DD/Fraction/BigFraction/FP64/Quaternion/Angle": Document as value-based
+        classes. Identity-sensitive operations on instances (reference equality,
+        identity hash code, synchronization) should be avoided. These classes may
+        become value classes (JEP 401) in a future release.
+      </action>
       <action dev="aherbert" type="fix" due-to="Amal Saidov">
         "Fraction/BigFraction": Correct exception message for a negative epsilon
         in the from(double, ...) factory method.

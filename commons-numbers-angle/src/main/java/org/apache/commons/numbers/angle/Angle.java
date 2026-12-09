@@ -21,6 +21,13 @@ import java.util.function.DoubleUnaryOperator;
 
 /**
  * Represents the <a href="https://en.wikipedia.org/wiki/Angle">angle</a> concept.
+ *
+ * <p>Instances of the concrete subclasses are
+ * <a href="https://docs.oracle.com/javase/8/docs/api/java/lang/doc-files/ValueBased.html">value-based</a>.
+ * Instances that are {@link #equals(Object) equal} should be treated as
+ * interchangeable. Identity-sensitive operations on instances, such as reference
+ * equality ({@code ==}), the identity hash code or synchronization, may have
+ * unpredictable results in a future release and should be avoided.
  */
 public abstract class Angle implements DoubleSupplier {
     /** 2&pi;. */

@@ -31,7 +31,7 @@ public interface Multiplication<T> {
     T multiply(T a);
 
     /**
-     * Identity element.
+     * Multiplicative identity element.
      *
      * @return the field element such that for all {@code a},
      * {@code one().multiply(a).equals(a)} is {@code true}.

@@ -222,6 +222,13 @@ import java.util.function.DoubleUnaryOperator;
  * Library for Double-Double and Quad-Double Arithmetic</a>.</li>
  * </ol>
  *
+ * <p>This class is
+ * <a href="https://docs.oracle.com/javase/8/docs/api/java/lang/doc-files/ValueBased.html">value-based</a>.
+ * Instances that are {@link #equals(Object) equal} should be treated as
+ * interchangeable. Identity-sensitive operations on instances, such as reference
+ * equality ({@code ==}), the identity hash code or synchronization, may have
+ * unpredictable results in a future release and should be avoided.
+ *
  * @since 1.2
  */
 public final class DD

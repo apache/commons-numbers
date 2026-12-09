@@ -21,6 +21,13 @@ import org.apache.commons.numbers.core.NativeOperators;
 /**
  * Wraps a {@code double} value in order to be used as a field
  * element.
+ *
+ * <p>This class is
+ * <a href="https://docs.oracle.com/javase/8/docs/api/java/lang/doc-files/ValueBased.html">value-based</a>.
+ * Instances that are {@link #equals(Object) equal} should be treated as
+ * interchangeable. Identity-sensitive operations on instances, such as reference
+ * equality ({@code ==}), the identity hash code or synchronization, may have
+ * unpredictable results in a future release and should be avoided.
  */
 public final class FP64 extends Number
     implements NativeOperators<FP64>,

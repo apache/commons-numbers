@@ -32,11 +32,18 @@ import org.apache.commons.numbers.core.Precision;
  * Other libraries and textbooks may place the {@code w} component last.</p>
  *
  * <p>Instances of this class are guaranteed to be immutable.</p>
+ *
+ * <p>This class is
+ * <a href="https://docs.oracle.com/javase/8/docs/api/java/lang/doc-files/ValueBased.html">value-based</a>.
+ * Instances that are {@link #equals(Object) equal} should be treated as
+ * interchangeable. Identity-sensitive operations on instances, such as reference
+ * equality ({@code ==}), the identity hash code or synchronization, may have
+ * unpredictable results in a future release and should be avoided.
  */
 public final class Quaternion implements Serializable {
     /** Zero quaternion. */
     public static final Quaternion ZERO = of(0, 0, 0, 0);
-    /** Identity quaternion. */
+    /** Multiplicative identity quaternion. */
     public static final Quaternion ONE = new Quaternion(Type.POSITIVE_POLAR_FORM, 1, 0, 0, 0);
     /** i. */
     public static final Quaternion I = new Quaternion(Type.POSITIVE_POLAR_FORM, 0, 1, 0, 0);

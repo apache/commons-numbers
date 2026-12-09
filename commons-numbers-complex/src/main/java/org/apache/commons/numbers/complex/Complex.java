@@ -58,6 +58,13 @@ import java.util.function.DoubleUnaryOperator;
  * cardinality of NaN component parts has increased as a real or imaginary part could
  * not be computed and is set to NaN.
  *
+ * <p>This class is
+ * <a href="https://docs.oracle.com/javase/8/docs/api/java/lang/doc-files/ValueBased.html">value-based</a>.
+ * Instances that are {@link #equals(Object) equal} should be treated as
+ * interchangeable. Identity-sensitive operations on instances, such as reference
+ * equality ({@code ==}), the identity hash code or synchronization, may have
+ * unpredictable results in a future release and should be avoided.
+ *
  * @see <a href="https://www.open-std.org/JTC1/SC22/WG14/www/standards">
  *    ISO/IEC 9899 - Programming languages - C</a>
  */
