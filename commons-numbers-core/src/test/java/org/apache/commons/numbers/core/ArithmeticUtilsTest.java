@@ -23,6 +23,7 @@ import org.apache.commons.rng.UniformRandomProvider;
 import org.apache.commons.rng.sampling.ArraySampler;
 import org.apache.commons.rng.simple.RandomSource;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -292,6 +293,88 @@ class ArithmeticUtilsTest {
         Assertions.assertEquals(bigOne, ArithmeticUtils.pow(twentyOne, 103));
         Assertions.assertEquals(bigOne, ArithmeticUtils.pow(twentyOne, 103L));
         Assertions.assertEquals(bigOne, ArithmeticUtils.pow(twentyOne, BigInteger.valueOf(103L)));
+    }
+
+    @Test
+    void testPowBigIntegerLongAndBigIntegerExponents() {
+        final BigInteger[] bases = {
+            BigInteger.ZERO, BigInteger.ONE, BigInteger.ONE.negate(), BigInteger.valueOf(2),
+            BigInteger.valueOf(-3), BigInteger.valueOf(21), TWO_POW_63.add(BigInteger.ONE),
+            new BigInteger("-123456789012345678901234567890123456789"),
+        };
+        for (final BigInteger k : bases) {
+            for (int e = 0; e <= 70; e++) {
+                final BigInteger expected = k.pow(e);
+                Assertions.assertEquals(expected, ArithmeticUtils.pow(k, (long) e));
+                Assertions.assertEquals(expected, ArithmeticUtils.pow(k, BigInteger.valueOf(e)));
+            }
+        }
+    }
+
+    @Test
+    void testPowBigIntegerLargeExponent() {
+        // Exponents above Integer.MAX_VALUE are representable for a base of 0, 1 or -1
+        final long[] exponents = {Integer.MAX_VALUE + 1L, Integer.MAX_VALUE + 2L, Long.MAX_VALUE - 1, Long.MAX_VALUE};
+        for (final long e : exponents) {
+            final BigInteger minusOne = (e & 1) == 0 ? BigInteger.ONE : BigInteger.ONE.negate();
+            Assertions.assertEquals(BigInteger.ZERO, ArithmeticUtils.pow(BigInteger.ZERO, e));
+            Assertions.assertEquals(BigInteger.ONE, ArithmeticUtils.pow(BigInteger.ONE, e));
+            Assertions.assertEquals(minusOne, ArithmeticUtils.pow(BigInteger.ONE.negate(), e));
+            final BigInteger be = BigInteger.valueOf(e);
+            Assertions.assertEquals(BigInteger.ZERO, ArithmeticUtils.pow(BigInteger.ZERO, be));
+            Assertions.assertEquals(BigInteger.ONE, ArithmeticUtils.pow(BigInteger.ONE, be));
+            Assertions.assertEquals(minusOne, ArithmeticUtils.pow(BigInteger.ONE.negate(), be));
+        }
+        // Exponents above Long.MAX_VALUE
+        final BigInteger[] bigExponents = {BigInteger.ONE.shiftLeft(100), BigInteger.ONE.shiftLeft(100).add(BigInteger.ONE)};
+        for (final BigInteger e : bigExponents) {
+            final BigInteger minusOne = e.testBit(0) ? BigInteger.ONE.negate() : BigInteger.ONE;
+            Assertions.assertEquals(BigInteger.ZERO, ArithmeticUtils.pow(BigInteger.ZERO, e));
+            Assertions.assertEquals(BigInteger.ONE, ArithmeticUtils.pow(BigInteger.ONE, e));
+            Assertions.assertEquals(minusOne, ArithmeticUtils.pow(BigInteger.ONE.negate(), e));
+        }
+    }
+
+    /**
+     * Test the power of a large base where the square of the base is outside the supported
+     * range of BigInteger but the result is within the range (NUMBERS-224).
+     *
+     * <p>The base 2^(2^30) requires 128 MB; the result is the same size. The test is
+     * skipped if there is not enough free memory.
+     */
+    @Test
+    void testPowBigIntegerResultInRangeAndSquareOutOfRange() {
+        // Base, result and a margin
+        final long estimatedMemory = 3L << 27;
+        Assumptions.assumeTrue(getPresumableFreeMemory() > estimatedMemory,
+            "Not enough free memory for the test");
+        // 2^(2^30) is within the supported range; its square is not
+        final BigInteger k = BigInteger.ONE.shiftLeft(1 << 30);
+        Assertions.assertEquals(k.bitLength(), ArithmeticUtils.pow(k, 1).bitLength());
+        Assertions.assertEquals(k.bitLength(), ArithmeticUtils.pow(k, 1L).bitLength());
+        Assertions.assertEquals(k.bitLength(), ArithmeticUtils.pow(k, BigInteger.ONE).bitLength());
+    }
+
+    /**
+     * Gets the presumable free memory; an estimate of the amount of memory that could be allocated.
+     *
+     * <p>This performs a garbage clean-up and then obtains the presumed amount of free memory
+     * that can be allocated in this VM. This is computed as:
+     *
+     * <pre>
+     * System.gc();
+     * long allocatedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+     * long presumableFreeMemory = Runtime.getRuntime().maxMemory() - allocatedMemory;
+     * </pre>
+     *
+     * @return the presumable free memory
+     * @see <a href="https://stackoverflow.com/a/18366283">
+     *     Christian Fries StackOverflow answer on Java available memory</a>
+     */
+    private static long getPresumableFreeMemory() {
+        System.gc();
+        final long allocatedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+        return Runtime.getRuntime().maxMemory() - allocatedMemory;
     }
 
     @Test

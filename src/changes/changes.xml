@@ -56,6 +56,11 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="Alex Herbert" issue="NUMBERS-224">
+        "ArithmeticUtils.pow": Avoid an unused square in the BigInteger power with a long or
+        BigInteger exponent. The square could be outside the supported range of BigInteger
+        when the result is not.
+      </action>
       <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-223">
         "ArithmeticUtils.pow": Throw an ArithmeticException for a negative exponent
         (was IllegalArgumentException), consistent with Math.powExact (JDK 25) and

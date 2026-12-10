@@ -410,12 +410,18 @@ public final class ArithmeticUtils {
      * <p>{@code BigInteger} supports values in a limited range of at least
      * -2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive) to
      * +2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive). An {@link ArithmeticException}
-     * is thrown if the computation exceeds the supported range.
+     * is thrown if the result is outside the supported range.
+     *
+     * <p>In the reference implementation the supported range effectively limits the
+     * exponent to an {@code int} when {@code |k| > 1}; a larger exponent raises an
+     * {@link ArithmeticException}, possibly after an expensive computation. If the exponent
+     * can be represented as an {@code int} use {@link #pow(BigInteger, int)}, which
+     * delegates to {@link BigInteger#pow(int)}.
      *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return k<sup>e</sup>
-     * @throws ArithmeticException if {@code e < 0} or the computation exceeds the
+     * @throws ArithmeticException if {@code e < 0} or the result is outside the
      * supported range.
      */
     public static BigInteger pow(final BigInteger k, final long e) {
@@ -426,12 +432,17 @@ public final class ArithmeticUtils {
         long exp = e;
         BigInteger result = BigInteger.ONE;
         BigInteger k2p    = k;
-        while (exp != 0) {
+        while (true) {
             if ((exp & 0x1) != 0) {
                 result = result.multiply(k2p);
             }
-            k2p = k2p.multiply(k2p);
+
             exp >>= 1;
+            if (exp == 0) {
+                break;
+            }
+
+            k2p = k2p.multiply(k2p);
         }
 
         return result;
@@ -443,12 +454,18 @@ public final class ArithmeticUtils {
      * <p>{@code BigInteger} supports values in a limited range of at least
      * -2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive) to
      * +2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive). An {@link ArithmeticException}
-     * is thrown if the computation exceeds the supported range.
+     * is thrown if the result is outside the supported range.
+     *
+     * <p>In the reference implementation the supported range effectively limits the
+     * exponent to an {@code int} when {@code |k| > 1}; a larger exponent raises an
+     * {@link ArithmeticException}, possibly after an expensive computation. If the exponent
+     * can be represented as an {@code int} use {@link #pow(BigInteger, int)}, which
+     * delegates to {@link BigInteger#pow(int)}.
      *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return k<sup>e</sup>
-     * @throws ArithmeticException if {@code e < 0} or the computation exceeds the
+     * @throws ArithmeticException if {@code e < 0} or the result is outside the
      * supported range.
      */
     public static BigInteger pow(final BigInteger k, final BigInteger e) {
@@ -459,12 +476,17 @@ public final class ArithmeticUtils {
         BigInteger exp = e;
         BigInteger result = BigInteger.ONE;
         BigInteger k2p    = k;
-        while (!BigInteger.ZERO.equals(exp)) {
+        while (true) {
             if (exp.testBit(0)) {
                 result = result.multiply(k2p);
             }
-            k2p = k2p.multiply(k2p);
+
             exp = exp.shiftRight(1);
+            if (exp.signum() == 0) {
+                break;
+            }
+
+            k2p = k2p.multiply(k2p);
         }
 
         return result;
