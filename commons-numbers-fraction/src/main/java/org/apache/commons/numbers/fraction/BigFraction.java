@@ -776,8 +776,10 @@ public final class BigFraction
         if (isZero()) {
             return of(value);
         }
-
-        return of(numerator.add(denominator.multiply(value)), denominator);
+        // Convert to numerator with same effective denominator.
+        // The result is in lowest terms: gcd(n + v * d, d) = gcd(n, d) = 1.
+        final BigInteger num = numerator.add(denominator.multiply(value));
+        return num.signum() == 0 ? ZERO : ofReduced(num, denominator);
     }
 
     /**
@@ -789,29 +791,7 @@ public final class BigFraction
      */
     @Override
     public BigFraction add(final BigFraction value) {
-        if (value.isZero()) {
-            return this;
-        }
-        if (isZero()) {
-            return value;
-        }
-
-        final BigInteger num;
-        final BigInteger den;
-
-        if (denominator.equals(value.denominator)) {
-            num = numerator.add(value.numerator);
-            den = denominator;
-        } else {
-            num = numerator.multiply(value.denominator).add(value.numerator.multiply(denominator));
-            den = denominator.multiply(value.denominator);
-        }
-
-        if (num.signum() == 0) {
-            return ZERO;
-        }
-
-        return of(num, den);
+        return addSub(value, true /* add */);
     }
 
     /**
@@ -850,8 +830,10 @@ public final class BigFraction
         if (isZero()) {
             return of(value.negate());
         }
-
-        return of(numerator.subtract(denominator.multiply(value)), denominator);
+        // Convert to numerator with same effective denominator.
+        // The result is in lowest terms: gcd(n - v * d, d) = gcd(n, d) = 1.
+        final BigInteger num = numerator.subtract(denominator.multiply(value));
+        return num.signum() == 0 ? ZERO : ofReduced(num, denominator);
     }
 
     /**
@@ -863,28 +845,48 @@ public final class BigFraction
      */
     @Override
     public BigFraction subtract(final BigFraction value) {
+        return addSub(value, false /* subtract */);
+    }
+
+    /**
+     * Implements add and subtract using algorithm described in Knuth 4.5.1.
+     *
+     * @param value Fraction to add or subtract.
+     * @param isAdd Whether the operation is "add" or "subtract".
+     * @return a new instance.
+     */
+    private BigFraction addSub(final BigFraction value, final boolean isAdd) {
         if (value.isZero()) {
             return this;
         }
+        // Zero is identity for addition.
         if (isZero()) {
-            return value.negate();
+            return isAdd ? value : value.negate();
         }
 
-        final BigInteger num;
-        final BigInteger den;
-        if (denominator.equals(value.denominator)) {
-            num = numerator.subtract(value.numerator);
-            den = denominator;
-        } else {
-            num = numerator.multiply(value.denominator).subtract(value.numerator.multiply(denominator));
-            den = denominator.multiply(value.denominator);
-        }
-
-        if (num.signum() == 0) {
+        /*
+         * Let the two fractions be u/u' and v/v', and d1 = gcd(u', v').
+         * First, compute t, defined as:
+         *
+         * t = u(v'/d1) +/- v(u'/d1)
+         */
+        final BigInteger d1 = denominator.gcd(value.denominator);
+        final BigInteger uvp = numerator.multiply(value.denominator.divide(d1));
+        final BigInteger upv = value.numerator.multiply(denominator.divide(d1));
+        final BigInteger t = isAdd ? uvp.add(upv) : uvp.subtract(upv);
+        if (t.signum() == 0) {
             return ZERO;
         }
 
-        return of(num, den);
+        /*
+         * Because u is coprime to u' and v is coprime to v', t is necessarily
+         * coprime to both v'/d1 and u'/d1. However, it might have a common
+         * factor with d1.
+         */
+        final BigInteger d2 = t.gcd(d1);
+        // result is (t/d2) / (u'/d1)(v'/d2)
+        return ofReduced(t.divide(d2),
+                         denominator.divide(d1).multiply(value.denominator.divide(d2)));
     }
 
     /**
@@ -929,7 +931,13 @@ public final class BigFraction
         if (value.signum() == 0 || isZero()) {
             return ZERO;
         }
-        return of(value.multiply(numerator), denominator);
+
+        // knuth 4.5.1
+        // Reduce the smaller terms before the product
+        // (see multiply(BigFraction) using value / 1 as the argument).
+        final BigInteger d2 = value.gcd(denominator);
+        return ofReduced(numerator.multiply(value.divide(d2)),
+                         denominator.divide(d2));
     }
 
     /**
@@ -944,8 +952,27 @@ public final class BigFraction
         if (value.isZero() || isZero()) {
             return ZERO;
         }
-        return of(numerator.multiply(value.numerator),
-                  denominator.multiply(value.denominator));
+        return multiply(value.numerator, value.denominator);
+    }
+
+    /**
+     * Multiply this fraction by the passed fraction decomposed into a numerator and
+     * denominator, returning the result in reduced form.
+     *
+     * <p>This is a utility method to be used by multiply and divide. The decomposed
+     * fraction arguments and this fraction are not checked for zero.
+     *
+     * @param num Fraction numerator.
+     * @param den Fraction denominator.
+     * @return {@code this * num / den}.
+     */
+    private BigFraction multiply(final BigInteger num, final BigInteger den) {
+        // knuth 4.5.1
+        // Reduce the smaller terms before the product.
+        final BigInteger d1 = numerator.gcd(den);
+        final BigInteger d2 = num.gcd(denominator);
+        return ofReduced(numerator.divide(d1).multiply(num.divide(d2)),
+                         denominator.divide(d2).multiply(den.divide(d1)));
     }
 
     /**
@@ -987,7 +1014,14 @@ public final class BigFraction
         if (isZero()) {
             return ZERO;
         }
-        return of(numerator, denominator.multiply(value));
+        // Multiply by reciprocal
+
+        // knuth 4.5.1
+        // Reduce the smaller terms before the product
+        // (see multiply(BigFraction) using 1 / value as the argument).
+        final BigInteger d1 = numerator.gcd(value);
+        return ofReduced(numerator.divide(d1),
+                         denominator.multiply(value.divide(d1)));
     }
 
     /**
@@ -1007,8 +1041,7 @@ public final class BigFraction
             return ZERO;
         }
         // Multiply by reciprocal
-        return of(numerator.multiply(value.denominator),
-                  denominator.multiply(value.numerator));
+        return multiply(value.denominator, value.numerator);
     }
 
     /**

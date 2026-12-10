@@ -336,25 +336,11 @@ public final class Fraction
             return ONE;
         }
 
-        // Reduce numerator (p) and denominator (q) by greatest common divisor.
-        final int p;
-        final int q;
-
-        // If num and den are both 2^-31, or if one is 0 and the other is 2^-31,
-        // the calculation of the gcd below will fail. Ensure that this does not
-        // happen by dividing both by 2 in case both are even.
-        if (((num | den) & 1) == 0) {
-            p = num >> 1;
-            q = den >> 1;
-        } else {
-            p = num;
-            q = den;
-        }
-
-        // Will not throw.
-        // Cannot return 0 as gcd(0, 0) has been eliminated.
-        final int d = ArithmeticUtils.gcd(p, q);
-        return new Fraction(p / d, q / d);
+        // Reduce numerator and denominator by greatest common divisor.
+        // Will not throw: the gcd is 2^31 only for gcd(MIN_VALUE, MIN_VALUE),
+        // or MIN_VALUE with zero, which have been eliminated.
+        final int d = ArithmeticUtils.gcd(num, den);
+        return new Fraction(num / d, den / d);
     }
 
     /**
@@ -567,9 +553,10 @@ public final class Fraction
         if (isZero()) {
             return of(value);
         }
-        // Convert to numerator with same effective denominator
-        final long num = (long) value * denominator;
-        return of(Math.toIntExact(numerator + num), denominator);
+        // Convert to numerator with same effective denominator.
+        // The result is in lowest terms: gcd(n + v * d, d) = gcd(n, d) = 1.
+        final int num = Math.toIntExact(numerator + (long) value * denominator);
+        return num == 0 ? ZERO : ofReduced(num, denominator);
     }
 
     /**
@@ -605,9 +592,10 @@ public final class Fraction
                 new Fraction(Integer.MIN_VALUE, -1) :
                 of(-value);
         }
-        // Convert to numerator with same effective denominator
-        final long num = (long) value * denominator;
-        return of(Math.toIntExact(numerator - num), denominator);
+        // Convert to numerator with same effective denominator.
+        // The result is in lowest terms: gcd(n - v * d, d) = gcd(n, d) = 1.
+        final int num = Math.toIntExact(numerator - (long) value * denominator);
+        return num == 0 ? ZERO : ofReduced(num, denominator);
     }
 
     /**
@@ -662,6 +650,9 @@ public final class Fraction
          * are necessarily coprime.
          */
         final long t = isAdd ? uvp + upv : uvp - upv;
+        if (t == 0) {
+            return ZERO;
+        }
 
         /*
          * Because u is coprime to u' and v is coprime to v', t is necessarily
@@ -670,9 +661,9 @@ public final class Fraction
          */
         final long d2 = ArithmeticUtils.gcd(t, d1);
         // result is (t/d2) / (u'/d1)(v'/d2)
-        return of(Math.toIntExact(t / d2),
-                  Math.multiplyExact(denominator / d1,
-                                     value.denominator / (int) d2));
+        return ofReduced(Math.toIntExact(t / d2),
+                         Math.multiplyExact(denominator / d1,
+                                            value.denominator / (int) d2));
     }
 
     /**

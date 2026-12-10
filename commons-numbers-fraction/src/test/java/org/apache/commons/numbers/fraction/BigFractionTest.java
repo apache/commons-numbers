@@ -20,7 +20,11 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.function.Supplier;
 import org.apache.commons.numbers.core.TestUtils;
 
 import org.junit.jupiter.api.Assertions;
@@ -193,6 +197,109 @@ class BigFractionTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(0.0, eps, 0));
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(0.0, -1.0, maxIterations));
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(0.0, 0));
+    }
+
+    /**
+     * Test the result of each operation is in lowest terms, a zero is {@code 0 / 1}, a one
+     * is {@code 1 / 1}, and the value matches an exact computation using BigInteger.
+     */
+    @Test
+    void testOperationsInLowestTerms() {
+        final SplittableRandom rng = new SplittableRandom(152L);
+        final List<BigFraction> values = new ArrayList<>();
+        final int[] special = {0, 1, -1, 2, -2, 3, -3, 6, -6, 1 << 30, -(1 << 30),
+            Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE + 1};
+        for (final int n : special) {
+            for (final int d : special) {
+                if (d != 0) {
+                    values.add(BigFraction.of(n, d));
+                }
+            }
+        }
+        for (int i = 0; i < 300; i++) {
+            final int bound = 1 << (4 + 9 * (i % 3));
+            final int d = rng.nextInt(1, bound) * (rng.nextBoolean() ? 1 : -1);
+            values.add(BigFraction.of(rng.nextInt(-bound, bound), d));
+        }
+        for (int i = 0; i < 100; i++) {
+            final BigInteger d = new BigInteger(100, new java.util.Random(rng.nextLong())).add(BigInteger.ONE);
+            values.add(BigFraction.of(new BigInteger(100, new java.util.Random(rng.nextLong())), d));
+        }
+        for (int i = 0; i < 20000; i++) {
+            final BigFraction x = values.get(rng.nextInt(values.size()));
+            final BigFraction y = values.get(rng.nextInt(values.size()));
+            final int v = special[rng.nextInt(special.length)];
+            final BigInteger xn = num(x);
+            final BigInteger xd = den(x);
+            final BigInteger yn = num(y);
+            final BigInteger yd = den(y);
+            final BigInteger bv = BigInteger.valueOf(v);
+            // Operations with Integer.MIN_VALUE may throw for a representable result
+            final boolean minValue = isMinValue(x) || isMinValue(y) || v == Integer.MIN_VALUE;
+            assertLowestTerms(() -> x.add(y), xn.multiply(yd).add(yn.multiply(xd)), xd.multiply(yd), minValue);
+            assertLowestTerms(() -> x.subtract(y), xn.multiply(yd).subtract(yn.multiply(xd)), xd.multiply(yd), minValue);
+            assertLowestTerms(() -> x.multiply(y), xn.multiply(yn), xd.multiply(yd), minValue);
+            assertLowestTerms(() -> x.add(v), xn.add(bv.multiply(xd)), xd, minValue);
+            assertLowestTerms(() -> x.subtract(v), xn.subtract(bv.multiply(xd)), xd, minValue);
+            assertLowestTerms(() -> x.multiply(v), xn.multiply(bv), xd, minValue);
+            assertLowestTerms(x::negate, xn.negate(), xd, minValue);
+            assertLowestTerms(x::abs, xn.abs(), xd.abs(), minValue);
+            final int e = rng.nextInt(-3, 4);
+            if (!x.isZero()) {
+                assertLowestTerms(x::reciprocal, xd, xn, minValue);
+                assertLowestTerms(() -> y.divide(x), yn.multiply(xd), yd.multiply(xn), minValue);
+                assertLowestTerms(() -> x.pow(e), e < 0 ? xd.pow(-e) : xn.pow(e), e < 0 ? xn.pow(-e) : xd.pow(e), minValue);
+            }
+            if (v != 0) {
+                assertLowestTerms(() -> x.divide(v), xn, xd.multiply(bv), minValue);
+            }
+        }
+    }
+
+    /**
+     * Assert the fraction is in lowest terms and equal to {@code num / den}. A zero must be
+     * {@code 0 / 1} and a one must be {@code 1 / 1}.
+     *
+     * <p>An {@link ArithmeticException} is allowed for a result that cannot be represented.
+     *
+     * @param op Operation.
+     * @param num Exact numerator (not reduced).
+     * @param den Exact denominator (not reduced).
+     * @param minValue Set to true to allow an {@link ArithmeticException} for any result
+     * (an argument uses {@link Integer#MIN_VALUE}).
+     */
+    private static void assertLowestTerms(Supplier<BigFraction> op, BigInteger num, BigInteger den, boolean minValue) {
+        final BigFraction f;
+        try {
+            f = op.get();
+        } catch (final ArithmeticException ex) {
+            Assertions.fail("BigFraction cannot overflow here: " + ex);
+            return;
+        }
+        final BigInteger n = num(f);
+        final BigInteger d = den(f);
+        final Supplier<String> msg = () -> num + " / " + den + " -> " + f;
+        Assertions.assertEquals(BigInteger.ONE, n.gcd(d), () -> "Not in lowest terms: " + msg.get());
+        Assertions.assertEquals(n.multiply(den), num.multiply(d), () -> "Wrong value: " + msg.get());
+        if (n.signum() == 0) {
+            Assertions.assertEquals(BigInteger.ONE, d, () -> "Zero is not 0 / 1: " + msg.get());
+        }
+        if (n.equals(d)) {
+            Assertions.assertEquals(BigInteger.ONE, n, () -> "One is not 1 / 1: " + msg.get());
+        }
+    }
+
+    private static boolean isMinValue(BigFraction f) {
+        // BigFraction has no limit at Integer.MIN_VALUE
+        return false;
+    }
+
+    private static BigInteger num(BigFraction f) {
+        return f.getNumerator();
+    }
+
+    private static BigInteger den(BigFraction f) {
+        return f.getDenominator();
     }
 
     /**

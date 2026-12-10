@@ -56,6 +56,17 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="Alex Herbert">
+        "Fraction/BigFraction": A value of one is always represented as 1 / 1 (BigFraction
+        could create -1 / -1). Fraction.from(double, ...) validates its arguments when the
+        value is zero, as BigFraction does.
+      </action>
+      <action dev="aherbert" type="update" due-to="Jin Xu, Alex Herbert" issue="NUMBERS-152">
+        "Fraction/BigFraction": Avoid the greatest common divisor computation when the result
+        of an operation is known to be in lowest terms. BigFraction multiply and divide reduce
+        the arguments before the product; add and subtract use the method of Knuth 4.5.1, as
+        Fraction. The constructors only assign the fields.
+      </action>
       <action dev="aherbert" type="fix" due-to="Alex Herbert" issue="NUMBERS-224">
         "ArithmeticUtils.pow": Avoid an unused square in the BigInteger power with a long or
         BigInteger exponent. The square could be outside the supported range of BigInteger
