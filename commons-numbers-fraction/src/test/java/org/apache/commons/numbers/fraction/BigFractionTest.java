@@ -189,6 +189,39 @@ class BigFractionTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(1.0, eps, 0));
         // Test a zero epsilon is allowed
         assertFraction(1, 1, BigFraction.from(1.0, 0, maxIterations));
+        // Invalid arguments are rejected for a value of zero
+        Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(0.0, eps, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(0.0, -1.0, maxIterations));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> BigFraction.from(0.0, 0));
+    }
+
+    /**
+     * Test a value of one is created as 1 / 1 (never -1 / -1) by the factory methods
+     * and by operations with a result of one.
+     */
+    @Test
+    void testValueOne() {
+        assertFraction(1, 1, BigFraction.of(-3, -3));
+        assertFraction(1, 1, BigFraction.of(-3L, -3L));
+        assertFraction(1, 1, BigFraction.of(BigInteger.valueOf(-3), BigInteger.valueOf(-3)));
+        final BigFraction minusOne = BigFraction.of(1, -1);
+        assertFraction(1, -1, minusOne);
+        assertFraction(1, 1, minusOne.negate());
+        assertFraction(1, 1, minusOne.abs());
+        assertFraction(1, 1, minusOne.multiply(-1));
+        assertFraction(1, 1, minusOne.divide(-1));
+        assertFraction(1, 1, minusOne.multiply(minusOne));
+        assertFraction(1, 1, minusOne.divide(minusOne));
+        assertFraction(1, 1, minusOne.pow(2));
+        assertFraction(1, 1, minusOne.pow(-2));
+        assertFraction(1, 1, minusOne.add(2));
+        assertFraction(1, 1, minusOne.subtract(-2));
+        assertFraction(1, 1, minusOne.add(BigFraction.of(2)));
+        assertFraction(1, 1, minusOne.subtract(BigFraction.of(-2)));
+        final BigFraction half = BigFraction.of(1, -2);
+        assertFraction(1, 1, half.multiply(-2));
+        assertFraction(1, 1, half.divide(BigFraction.of(1, -2)));
+        assertFraction(1, 1, half.multiply(BigFraction.of(2, -1)));
     }
 
     @Test

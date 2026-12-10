@@ -55,10 +55,10 @@ public final class BigFraction
                NativeOperators<BigFraction>,
                Serializable {
     /** A fraction representing "0". */
-    public static final BigFraction ZERO = new BigFraction(BigInteger.ZERO);
+    public static final BigFraction ZERO = new BigFraction(BigInteger.ZERO, BigInteger.ONE);
 
     /** A fraction representing "1". */
-    public static final BigFraction ONE = new BigFraction(BigInteger.ONE);
+    public static final BigFraction ONE = new BigFraction(BigInteger.ONE, BigInteger.ONE);
 
     /** Serializable version identifier. */
     private static final long serialVersionUID = 20190701L;
@@ -81,40 +81,16 @@ public final class BigFraction
     /**
      * Private constructor: Instances are created using factory methods.
      *
-     * <p>This constructor should only be invoked when the fraction is known
-     * to be non-zero; otherwise use {@link #ZERO}. This avoids creating
-     * the zero representation {@code 0 / -1}.
+     * <p>The numerator and denominator must be coprime (the fraction is in lowest
+     * terms) and the denominator must not be zero. A value of zero must be
+     * {@code 0 / 1} and a value of one must be {@code 1 / 1}.
      *
      * @param num Numerator, must not be {@code null}.
      * @param den Denominator, must not be {@code null}.
-     * @throws ArithmeticException if the denominator is zero.
      */
     private BigFraction(BigInteger num, BigInteger den) {
-        if (den.signum() == 0) {
-            throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
-        }
-
-        // reduce numerator and denominator by greatest common denominator
-        final BigInteger gcd = num.gcd(den);
-        if (BigInteger.ONE.compareTo(gcd) < 0) {
-            numerator = num.divide(gcd);
-            denominator = den.divide(gcd);
-        } else {
-            numerator = num;
-            denominator = den;
-        }
-    }
-
-    /**
-     * Private constructor: Instances are created using factory methods.
-     *
-     * <p>This sets the denominator to 1.
-     *
-     * @param num Numerator (must not be null).
-     */
-    private BigFraction(BigInteger num) {
         numerator = num;
-        denominator = BigInteger.ONE;
+        denominator = den;
     }
 
     /**
@@ -126,7 +102,7 @@ public final class BigFraction
      * </p>
      * <ul>
      *  <li>EITHER a valid epsilon value and the maxDenominator set to
-     *      Integer.MAX_VALUE (that way the maxDenominator has no effect)</li>
+     *      Integer.MIN_VALUE (that way the maxDenominator has no effect)</li>
      *  <li>OR a valid maxDenominator value and the epsilon value set to
      *      zero (that way epsilon only has effect if there is an exact
      *      match before the maxDenominator value is reached).</li>
@@ -179,7 +155,7 @@ public final class BigFraction
             if (value < 0) {
                 a0 = -a0;
             }
-            return new BigFraction(BigInteger.valueOf(a0));
+            return new BigFraction(BigInteger.valueOf(a0), BigInteger.ONE);
         }
 
         // Support 2^31 as maximum denominator.
@@ -248,6 +224,7 @@ public final class BigFraction
             num = -num;
         }
 
+        // Convergents of a continued fraction are in lowest terms
         return new BigFraction(BigInteger.valueOf(num),
                                BigInteger.valueOf(den));
     }
@@ -312,6 +289,7 @@ public final class BigFraction
             ++k;
         }
 
+        // m is odd: value = m / 2^-k is in lowest terms
         return k < 0 ?
             new BigFraction(BigInteger.valueOf(m),
                             BigInteger.ZERO.flipBit(-k)) :
@@ -389,7 +367,7 @@ public final class BigFraction
         if (num == 0) {
             return ZERO;
         }
-        return new BigFraction(BigInteger.valueOf(num));
+        return new BigFraction(BigInteger.valueOf(num), BigInteger.ONE);
     }
 
     /**
@@ -402,7 +380,7 @@ public final class BigFraction
         if (num == 0) {
             return ZERO;
         }
-        return new BigFraction(BigInteger.valueOf(num));
+        return new BigFraction(BigInteger.valueOf(num), BigInteger.ONE);
     }
 
     /**
@@ -417,7 +395,7 @@ public final class BigFraction
         if (num.signum() == 0) {
             return ZERO;
         }
-        return new BigFraction(num);
+        return new BigFraction(num, BigInteger.ONE);
     }
 
     /**
@@ -430,10 +408,7 @@ public final class BigFraction
      * @throws ArithmeticException if {@code den} is zero.
      */
     public static BigFraction of(final int num, final int den) {
-        if (num == 0) {
-            return ZERO;
-        }
-        return new BigFraction(BigInteger.valueOf(num), BigInteger.valueOf(den));
+        return of(BigInteger.valueOf(num), BigInteger.valueOf(den));
     }
 
     /**
@@ -446,10 +421,7 @@ public final class BigFraction
      * @throws ArithmeticException if {@code den} is zero.
      */
     public static BigFraction of(final long num, final long den) {
-        if (num == 0) {
-            return ZERO;
-        }
-        return new BigFraction(BigInteger.valueOf(num), BigInteger.valueOf(den));
+        return of(BigInteger.valueOf(num), BigInteger.valueOf(den));
     }
 
     /**
@@ -466,7 +438,34 @@ public final class BigFraction
         if (num.signum() == 0) {
             return ZERO;
         }
+        if (den.signum() == 0) {
+            throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
+        }
+        if (num.equals(den)) {
+            return ONE;
+        }
+
+        // Reduce numerator and denominator by greatest common divisor
+        // (a division by one would copy the value).
+        final BigInteger d = num.gcd(den);
+        if (!BigInteger.ONE.equals(d)) {
+            return new BigFraction(num.divide(d), den.divide(d));
+        }
         return new BigFraction(num, den);
+    }
+
+    /**
+     * Create a fraction given the numerator and denominator in lowest terms.
+     *
+     * <p>The numerator and denominator must be coprime and non-zero. A value of one
+     * is returned as {@link #ONE}; this avoids creating {@code -1 / -1}.
+     *
+     * @param num Numerator.
+     * @param den Denominator.
+     * @return a new instance.
+     */
+    private static BigFraction ofReduced(final BigInteger num, final BigInteger den) {
+        return num.equals(den) ? ONE : new BigFraction(num, den);
     }
 
     /**
@@ -621,7 +620,7 @@ public final class BigFraction
 
     @Override
     public BigFraction negate() {
-        return new BigFraction(numerator.negate(), denominator);
+        return ofReduced(numerator.negate(), denominator);
     }
 
     /**
@@ -633,7 +632,10 @@ public final class BigFraction
      */
     @Override
     public BigFraction reciprocal() {
-        return new BigFraction(denominator, numerator);
+        if (isZero()) {
+            throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
+        }
+        return ofReduced(denominator, numerator);
     }
 
     /**
@@ -809,7 +811,7 @@ public final class BigFraction
             return ZERO;
         }
 
-        return new BigFraction(num, den);
+        return of(num, den);
     }
 
     /**
@@ -882,7 +884,7 @@ public final class BigFraction
             return ZERO;
         }
 
-        return new BigFraction(num, den);
+        return of(num, den);
     }
 
     /**
@@ -927,7 +929,7 @@ public final class BigFraction
         if (value.signum() == 0 || isZero()) {
             return ZERO;
         }
-        return new BigFraction(value.multiply(numerator), denominator);
+        return of(value.multiply(numerator), denominator);
     }
 
     /**
@@ -942,8 +944,8 @@ public final class BigFraction
         if (value.isZero() || isZero()) {
             return ZERO;
         }
-        return new BigFraction(numerator.multiply(value.numerator),
-                               denominator.multiply(value.denominator));
+        return of(numerator.multiply(value.numerator),
+                  denominator.multiply(value.denominator));
     }
 
     /**
@@ -985,7 +987,7 @@ public final class BigFraction
         if (isZero()) {
             return ZERO;
         }
-        return new BigFraction(numerator, denominator.multiply(value));
+        return of(numerator, denominator.multiply(value));
     }
 
     /**
@@ -1005,8 +1007,8 @@ public final class BigFraction
             return ZERO;
         }
         // Multiply by reciprocal
-        return new BigFraction(numerator.multiply(value.denominator),
-                               denominator.multiply(value.numerator));
+        return of(numerator.multiply(value.denominator),
+                  denominator.multiply(value.numerator));
     }
 
     /**
@@ -1032,23 +1034,22 @@ public final class BigFraction
             return ZERO;
         }
         if (exponent > 0) {
-            return new BigFraction(numerator.pow(exponent),
-                                   denominator.pow(exponent));
+            return ofReduced(numerator.pow(exponent),
+                             denominator.pow(exponent));
         }
         if (exponent == -1) {
             return this.reciprocal();
         }
         if (exponent == Integer.MIN_VALUE) {
             // MIN_VALUE can't be negated
-            return new BigFraction(denominator.pow(Integer.MAX_VALUE).multiply(denominator),
-                                   numerator.pow(Integer.MAX_VALUE).multiply(numerator));
+            return ofReduced(denominator.pow(Integer.MAX_VALUE).multiply(denominator),
+                             numerator.pow(Integer.MAX_VALUE).multiply(numerator));
         }
-        // Note: Raise the BigIntegers to the power and then reduce.
-        // The supported range for BigInteger is currently
+        // Note: The supported range for BigInteger is currently
         // +/-2^(Integer.MAX_VALUE) exclusive thus larger
         // exponents (long, BigInteger) are currently not supported.
-        return new BigFraction(denominator.pow(-exponent),
-                               numerator.pow(-exponent));
+        return ofReduced(denominator.pow(-exponent),
+                         numerator.pow(-exponent));
     }
 
     /**

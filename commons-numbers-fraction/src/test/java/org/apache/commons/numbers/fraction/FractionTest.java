@@ -140,6 +140,37 @@ class FractionTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> Fraction.from(1.0, eps, 0));
         // Test a zero epsilon is allowed
         assertFraction(1, 1, Fraction.from(1.0, 0, maxIterations));
+        // Invalid arguments are rejected for a value of zero
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Fraction.from(0.0, eps, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Fraction.from(0.0, -1.0, maxIterations));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Fraction.from(0.0, 0));
+    }
+
+    /**
+     * Test a value of one is created as 1 / 1 (never -1 / -1) by the factory methods
+     * and by operations with a result of one.
+     */
+    @Test
+    void testValueOne() {
+        assertFraction(1, 1, Fraction.of(-3, -3));
+        final Fraction minusOne = Fraction.of(1, -1);
+        assertFraction(1, -1, minusOne);
+        assertFraction(1, 1, minusOne.negate());
+        assertFraction(1, 1, minusOne.abs());
+        assertFraction(1, 1, minusOne.multiply(-1));
+        assertFraction(1, 1, minusOne.divide(-1));
+        assertFraction(1, 1, minusOne.multiply(minusOne));
+        assertFraction(1, 1, minusOne.divide(minusOne));
+        assertFraction(1, 1, minusOne.pow(2));
+        assertFraction(1, 1, minusOne.pow(-2));
+        assertFraction(1, 1, minusOne.add(2));
+        assertFraction(1, 1, minusOne.subtract(-2));
+        assertFraction(1, 1, minusOne.add(Fraction.of(2)));
+        assertFraction(1, 1, minusOne.subtract(Fraction.of(-2)));
+        final Fraction half = Fraction.of(1, -2);
+        assertFraction(1, 1, half.multiply(-2));
+        assertFraction(1, 1, half.divide(Fraction.of(1, -2)));
+        assertFraction(1, 1, half.multiply(Fraction.of(2, -1)));
     }
 
     @Test

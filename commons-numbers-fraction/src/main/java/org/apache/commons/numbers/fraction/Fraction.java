@@ -43,10 +43,10 @@ public final class Fraction
                NativeOperators<Fraction>,
                Serializable {
     /** A fraction representing "0". */
-    public static final Fraction ZERO = new Fraction(0);
+    public static final Fraction ZERO = new Fraction(0, 1);
 
     /** A fraction representing "1". */
-    public static final Fraction ONE = new Fraction(1);
+    public static final Fraction ONE = new Fraction(1, 1);
 
     /** Serializable version identifier. */
     private static final long serialVersionUID = 20190701L;
@@ -72,56 +72,16 @@ public final class Fraction
     /**
      * Private constructor: Instances are created using factory methods.
      *
-     * <p>This constructor should only be invoked when the fraction is known
-     * to be non-zero; otherwise use {@link #ZERO}. This avoids creating
-     * the zero representation {@code 0 / -1}.
+     * <p>The numerator and denominator must be coprime (the fraction is in lowest
+     * terms) and the denominator must not be zero. A value of zero must be
+     * {@code 0 / 1} and a value of one must be {@code 1 / 1}.
      *
      * @param num Numerator.
      * @param den Denominator.
-     * @throws ArithmeticException if the denominator is {@code zero}.
      */
     private Fraction(int num, int den) {
-        if (den == 0) {
-            throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
-        }
-
-        if (num == den) {
-            numerator = 1;
-            denominator = 1;
-        } else {
-            // Reduce numerator (p) and denominator (q) by greatest common divisor.
-            final int p;
-            final int q;
-
-            // If num and den are both 2^-31, or if one is 0 and the other is 2^-31,
-            // the calculation of the gcd below will fail. Ensure that this does not
-            // happen by dividing both by 2 in case both are even.
-            if (((num | den) & 1) == 0) {
-                p = num >> 1;
-                q = den >> 1;
-            } else {
-                p = num;
-                q = den;
-            }
-
-            // Will not throw.
-            // Cannot return 0 as gcd(0, 0) has been eliminated.
-            final int d = ArithmeticUtils.gcd(p, q);
-            numerator = p / d;
-            denominator = q / d;
-        }
-    }
-
-    /**
-     * Private constructor: Instances are created using factory methods.
-     *
-     * <p>This sets the denominator to 1.
-     *
-     * @param num Numerator.
-     */
-    private Fraction(int num) {
         numerator = num;
-        denominator = 1;
+        denominator = den;
     }
 
     /**
@@ -129,7 +89,7 @@ public final class Fraction
      * allowed or the maximum number of denominator digits.
      *
      * <p>
-     * NOTE: This constructor is called with:
+     * NOTE: This method is called with:
      * <ul>
      *  <li>EITHER a valid epsilon value and the maxDenominator set to
      *      Integer.MIN_VALUE (that way the maxDenominator has no effect)</li>
@@ -149,25 +109,25 @@ public final class Fraction
      *     https://issues.apache.org/jira/browse/MATH-181
      * </p>
      *
-     * <p>
-     * Warning: This conversion assumes the value is not zero.
-     * </p>
-     *
-     * @param value Value to convert to a fraction. Must not be zero.
+     * @param value Value to convert to a fraction.
      * @param epsilon Maximum error allowed.
      * The resulting fraction is within {@code epsilon} of {@code value},
      * in absolute terms.
      * @param maxDenominator Maximum denominator value allowed.
      * @param maxIterations Maximum number of convergents.
+     * @return a new instance.
      * @throws IllegalArgumentException if the given {@code value} is NaN or infinite.
      * @throws ArithmeticException if the continued fraction failed to converge.
      */
-    private Fraction(final double value,
-                     final double epsilon,
-                     final int maxDenominator,
-                     final int maxIterations) {
+    private static Fraction from(final double value,
+                                 final double epsilon,
+                                 final int maxDenominator,
+                                 final int maxIterations) {
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException(NOT_FINITE + value);
+        }
+        if (value == 0) {
+            return ZERO;
         }
 
         // Remove sign, this is restored at the end.
@@ -191,9 +151,7 @@ public final class Fraction
                     num = -num;
                 }
             }
-            this.numerator = num;
-            this.denominator = den;
-            return;
+            return new Fraction(num, den);
         }
 
         // Support 2^31 as maximum denominator.
@@ -269,8 +227,8 @@ public final class Fraction
             }
         }
 
-        this.numerator = num;
-        this.denominator = den;
+        // Convergents of a continued fraction are in lowest terms
+        return new Fraction(num, den);
     }
 
     /**
@@ -307,14 +265,11 @@ public final class Fraction
     public static Fraction from(final double value,
                                 final double epsilon,
                                 final int maxIterations) {
-        if (value == 0) {
-            return ZERO;
-        }
         if (maxIterations < 1) {
             throw new IllegalArgumentException("Max iterations must be strictly positive: " + maxIterations);
         }
         if (epsilon >= 0) {
-            return new Fraction(value, epsilon, Integer.MIN_VALUE, maxIterations);
+            return from(value, epsilon, Integer.MIN_VALUE, maxIterations);
         }
         throw new IllegalArgumentException("Epsilon must be positive: " + epsilon);
     }
@@ -341,14 +296,11 @@ public final class Fraction
      */
     public static Fraction from(final double value,
                                 final int maxDenominator) {
-        if (value == 0) {
-            return ZERO;
-        }
         if (maxDenominator == 0) {
             // Re-use the zero denominator message
             throw new IllegalArgumentException(FractionException.ERROR_ZERO_DENOMINATOR);
         }
-        return new Fraction(value, 0, maxDenominator, DEFAULT_MAX_ITERATIONS);
+        return from(value, 0, maxDenominator, DEFAULT_MAX_ITERATIONS);
     }
 
     /**
@@ -361,7 +313,7 @@ public final class Fraction
         if (num == 0) {
             return ZERO;
         }
-        return new Fraction(num);
+        return new Fraction(num, 1);
     }
 
     /**
@@ -377,7 +329,46 @@ public final class Fraction
         if (num == 0) {
             return ZERO;
         }
-        return new Fraction(num, den);
+        if (den == 0) {
+            throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
+        }
+        if (num == den) {
+            return ONE;
+        }
+
+        // Reduce numerator (p) and denominator (q) by greatest common divisor.
+        final int p;
+        final int q;
+
+        // If num and den are both 2^-31, or if one is 0 and the other is 2^-31,
+        // the calculation of the gcd below will fail. Ensure that this does not
+        // happen by dividing both by 2 in case both are even.
+        if (((num | den) & 1) == 0) {
+            p = num >> 1;
+            q = den >> 1;
+        } else {
+            p = num;
+            q = den;
+        }
+
+        // Will not throw.
+        // Cannot return 0 as gcd(0, 0) has been eliminated.
+        final int d = ArithmeticUtils.gcd(p, q);
+        return new Fraction(p / d, q / d);
+    }
+
+    /**
+     * Create a fraction given the numerator and denominator in lowest terms.
+     *
+     * <p>The numerator and denominator must be coprime and non-zero. A value of one
+     * is returned as {@link #ONE}; this avoids creating {@code -1 / -1}.
+     *
+     * @param num Numerator.
+     * @param den Denominator.
+     * @return a new instance.
+     */
+    private static Fraction ofReduced(final int num, final int den) {
+        return num == den ? ONE : new Fraction(num, den);
     }
 
     /**
@@ -497,8 +488,8 @@ public final class Fraction
     @Override
     public Fraction negate() {
         return numerator == Integer.MIN_VALUE ?
-            new Fraction(numerator, -denominator) :
-            new Fraction(-numerator, denominator);
+            ofReduced(numerator, -denominator) :
+            ofReduced(-numerator, denominator);
     }
 
     /**
@@ -510,7 +501,10 @@ public final class Fraction
      */
     @Override
     public Fraction reciprocal() {
-        return new Fraction(denominator, numerator);
+        if (isZero()) {
+            throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
+        }
+        return ofReduced(denominator, numerator);
     }
 
     /**
@@ -571,7 +565,7 @@ public final class Fraction
             return this;
         }
         if (isZero()) {
-            return new Fraction(value);
+            return of(value);
         }
         // Convert to numerator with same effective denominator
         final long num = (long) value * denominator;
@@ -609,7 +603,7 @@ public final class Fraction
             // Special case for min value
             return value == Integer.MIN_VALUE ?
                 new Fraction(Integer.MIN_VALUE, -1) :
-                new Fraction(-value);
+                of(-value);
         }
         // Convert to numerator with same effective denominator
         final long num = (long) value * denominator;
@@ -700,8 +694,8 @@ public final class Fraction
         // Make sure we don't overflow unless the result *must* overflow.
         // (see multiply(Fraction) using value / 1 as the argument).
         final int d2 = ArithmeticUtils.gcd(value, denominator);
-        return new Fraction(Math.multiplyExact(numerator, value / d2),
-                            denominator / d2);
+        return ofReduced(Math.multiplyExact(numerator, value / d2),
+                         denominator / d2);
     }
 
     /**
@@ -739,8 +733,8 @@ public final class Fraction
         // Make sure we don't overflow unless the result *must* overflow.
         final int d1 = ArithmeticUtils.gcd(numerator, den);
         final int d2 = ArithmeticUtils.gcd(num, denominator);
-        return new Fraction(Math.multiplyExact(numerator / d1, num / d2),
-                            Math.multiplyExact(denominator / d2, den / d1));
+        return ofReduced(Math.multiplyExact(numerator / d1, num / d2),
+                         Math.multiplyExact(denominator / d2, den / d1));
     }
 
     /**
@@ -766,8 +760,8 @@ public final class Fraction
         // Make sure we don't overflow unless the result *must* overflow.
         // (see multiply(Fraction) using 1 / value as the argument).
         final int d1 = ArithmeticUtils.gcd(numerator, value);
-        return new Fraction(numerator / d1,
-                            Math.multiplyExact(denominator, value / d1));
+        return ofReduced(numerator / d1,
+                         Math.multiplyExact(denominator, value / d1));
     }
 
     /**
@@ -815,19 +809,19 @@ public final class Fraction
             return ZERO;
         }
         if (exponent > 0) {
-            return new Fraction(ArithmeticUtils.pow(numerator, exponent),
-                                ArithmeticUtils.pow(denominator, exponent));
+            return ofReduced(ArithmeticUtils.pow(numerator, exponent),
+                             ArithmeticUtils.pow(denominator, exponent));
         }
         if (exponent == -1) {
             return this.reciprocal();
         }
         if (exponent == Integer.MIN_VALUE) {
             // MIN_VALUE can't be negated
-            return new Fraction(ArithmeticUtils.pow(denominator, Integer.MAX_VALUE) * denominator,
-                                ArithmeticUtils.pow(numerator, Integer.MAX_VALUE) * numerator);
+            return ofReduced(ArithmeticUtils.pow(denominator, Integer.MAX_VALUE) * denominator,
+                             ArithmeticUtils.pow(numerator, Integer.MAX_VALUE) * numerator);
         }
-        return new Fraction(ArithmeticUtils.pow(denominator, -exponent),
-                            ArithmeticUtils.pow(numerator, -exponent));
+        return ofReduced(ArithmeticUtils.pow(denominator, -exponent),
+                         ArithmeticUtils.pow(numerator, -exponent));
     }
 
     /**
