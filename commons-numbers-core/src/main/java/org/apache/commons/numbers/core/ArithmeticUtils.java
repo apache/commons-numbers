@@ -270,16 +270,18 @@ public final class ArithmeticUtils {
      *   <li>{@code (-1)^e} returns {@code -1 or 1} if {@code e} is odd or even</li>
      * </ul>
      *
+     * <p>The result, including exceptions and special cases, is the same as
+     * {@code Math.powExact(int, int)} (JDK 25).
+     *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return \( k^e \)
-     * @throws IllegalArgumentException if {@code e < 0}.
-     * @throws ArithmeticException if the result would overflow.
+     * @throws ArithmeticException if {@code e < 0} or the result would overflow.
      */
     public static int pow(final int k,
                           final int e) {
         if (e < 0) {
-            throw new IllegalArgumentException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
+            throw new ArithmeticException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
         }
 
         if (k == 0) {
@@ -330,16 +332,18 @@ public final class ArithmeticUtils {
      *   <li>{@code (-1)^e} returns {@code -1 or 1} if {@code e} is odd or even</li>
      * </ul>
      *
+     * <p>The result, including exceptions and special cases, is the same as
+     * {@code Math.powExact(long, int)} (JDK 25).
+     *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return \( k^e \)
-     * @throws IllegalArgumentException if {@code e < 0}.
-     * @throws ArithmeticException if the result would overflow.
+     * @throws ArithmeticException if {@code e < 0} or the result would overflow.
      */
     public static long pow(final long k,
                            final int e) {
         if (e < 0) {
-            throw new IllegalArgumentException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
+            throw new ArithmeticException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
         }
 
         if (k == 0L) {
@@ -380,14 +384,21 @@ public final class ArithmeticUtils {
     /**
      * Raise a BigInteger to an int power.
      *
+     * <p>{@code BigInteger} supports values in a limited range of at least
+     * -2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive) to
+     * +2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive). An {@link ArithmeticException}
+     * is thrown if the result is outside the supported range.
+     *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return k<sup>e</sup>
-     * @throws IllegalArgumentException if {@code e < 0}.
+     * @throws ArithmeticException if {@code e < 0} or the result is outside the
+     * supported range.
+     * @see BigInteger#pow(int)
      */
     public static BigInteger pow(final BigInteger k, int e) {
         if (e < 0) {
-            throw new IllegalArgumentException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
+            throw new ArithmeticException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
         }
 
         return k.pow(e);
@@ -396,14 +407,20 @@ public final class ArithmeticUtils {
     /**
      * Raise a BigInteger to a long power.
      *
+     * <p>{@code BigInteger} supports values in a limited range of at least
+     * -2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive) to
+     * +2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive). An {@link ArithmeticException}
+     * is thrown if the computation exceeds the supported range.
+     *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return k<sup>e</sup>
-     * @throws IllegalArgumentException if {@code e < 0}.
+     * @throws ArithmeticException if {@code e < 0} or the computation exceeds the
+     * supported range.
      */
     public static BigInteger pow(final BigInteger k, final long e) {
         if (e < 0) {
-            throw new IllegalArgumentException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
+            throw new ArithmeticException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
         }
 
         long exp = e;
@@ -423,14 +440,20 @@ public final class ArithmeticUtils {
     /**
      * Raise a BigInteger to a BigInteger power.
      *
+     * <p>{@code BigInteger} supports values in a limited range of at least
+     * -2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive) to
+     * +2<sup>{@code Integer.MAX_VALUE}</sup> (exclusive). An {@link ArithmeticException}
+     * is thrown if the computation exceeds the supported range.
+     *
      * @param k Number to raise.
      * @param e Exponent (must be positive or zero).
      * @return k<sup>e</sup>
-     * @throws IllegalArgumentException if {@code e < 0}.
+     * @throws ArithmeticException if {@code e < 0} or the computation exceeds the
+     * supported range.
      */
     public static BigInteger pow(final BigInteger k, final BigInteger e) {
         if (e.compareTo(BigInteger.ZERO) < 0) {
-            throw new IllegalArgumentException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
+            throw new ArithmeticException(NEGATIVE_EXPONENT_1 + e + NEGATIVE_EXPONENT_2);
         }
 
         BigInteger exp = e;

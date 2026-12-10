@@ -261,53 +261,28 @@ class ArithmeticUtilsTest {
 
         Assertions.assertEquals(1801088541, ArithmeticUtils.pow(21, 7));
         Assertions.assertEquals(1, ArithmeticUtils.pow(21, 0));
-        try {
-            ArithmeticUtils.pow(21, -7);
-            Assertions.fail("Expecting IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            // expected behavior
-        }
+        Assertions.assertThrows(ArithmeticException.class, () -> ArithmeticUtils.pow(21, -7));
 
         Assertions.assertEquals(1801088541, ArithmeticUtils.pow(21, 7));
         Assertions.assertEquals(1, ArithmeticUtils.pow(21, 0));
-        try {
-            ArithmeticUtils.pow(21, -7);
-            Assertions.fail("Expecting IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            // expected behavior
-        }
+        Assertions.assertThrows(ArithmeticException.class, () -> ArithmeticUtils.pow(21, -7));
 
         Assertions.assertEquals(1801088541L, ArithmeticUtils.pow(21L, 7));
         Assertions.assertEquals(1L, ArithmeticUtils.pow(21L, 0));
-        try {
-            ArithmeticUtils.pow(21L, -7);
-            Assertions.fail("Expecting IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            // expected behavior
-        }
+        Assertions.assertThrows(ArithmeticException.class, () -> ArithmeticUtils.pow(21L, -7));
 
         BigInteger twentyOne = BigInteger.valueOf(21L);
         Assertions.assertEquals(BigInteger.valueOf(1801088541L), ArithmeticUtils.pow(twentyOne, 7));
         Assertions.assertEquals(BigInteger.ONE, ArithmeticUtils.pow(twentyOne, 0));
-        try {
-            ArithmeticUtils.pow(twentyOne, -7);
-            Assertions.fail("Expecting IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            // expected behavior
-        }
+        Assertions.assertThrows(ArithmeticException.class, () -> ArithmeticUtils.pow(twentyOne, -7));
 
         Assertions.assertEquals(BigInteger.valueOf(1801088541L), ArithmeticUtils.pow(twentyOne, 7L));
         Assertions.assertEquals(BigInteger.ONE, ArithmeticUtils.pow(twentyOne, 0L));
-        try {
-            ArithmeticUtils.pow(twentyOne, -7L);
-            Assertions.fail("Expecting IllegalArgumentException");
-        } catch (IllegalArgumentException e) {
-            // expected behavior
-        }
+        Assertions.assertThrows(ArithmeticException.class, () -> ArithmeticUtils.pow(twentyOne, -7L));
 
         Assertions.assertEquals(BigInteger.valueOf(1801088541L), ArithmeticUtils.pow(twentyOne, BigInteger.valueOf(7L)));
         Assertions.assertEquals(BigInteger.ONE, ArithmeticUtils.pow(twentyOne, BigInteger.ZERO));
-        Assertions.assertThrows(IllegalArgumentException.class, () ->
+        Assertions.assertThrows(ArithmeticException.class, () ->
             ArithmeticUtils.pow(twentyOne, BigInteger.valueOf(-7L)));
 
         BigInteger bigOne =
