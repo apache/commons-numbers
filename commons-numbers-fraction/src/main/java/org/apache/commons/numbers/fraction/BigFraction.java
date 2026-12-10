@@ -30,6 +30,14 @@ import org.apache.commons.numbers.core.NativeOperators;
  * <p>The number is expressed as the quotient {@code p/q} of two {@link BigInteger}s,
  * a numerator {@code p} and a non-zero denominator {@code q}.
  *
+ * <p>The numerator and denominator are limited to the range supported by
+ * {@link BigInteger}. In the reference implementation this is
+ * -2<sup>{@code Integer.MAX_VALUE}</sup> to +2<sup>{@code Integer.MAX_VALUE}</sup>
+ * (exclusive). An {@link ArithmeticException} is thrown if a value is outside the
+ * supported range. Arithmetic operations may compute the numerator and denominator
+ * of the result before reduction to lowest terms; the exception can then occur for
+ * an intermediate value even if the reduced result would be within the range.
+ *
  * <p>This class is immutable.
  *
  * <a href="https://en.wikipedia.org/wiki/Rational_number">Rational number</a>
