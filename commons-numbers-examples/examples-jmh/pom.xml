@@ -56,9 +56,11 @@
       <scope>compile</scope>
     </dependency>
 
+    <!-- The fraction version can be changed to benchmark a released version (see numbers.fraction.version) -->
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-numbers-fraction</artifactId>
+      <version>${numbers.fraction.version}</version>
     </dependency>
 
     <dependency>
@@ -120,6 +122,11 @@
       The benchmark code must only use API available in the released version; benchmarks
       of other modules that require newer core functionality may fail at runtime. -->
     <numbers.core.version>${project.version}</numbers.core.version>
+    <!-- Version of commons-numbers-fraction. This can be set to a released version to compare
+      performance of fraction with the current code using the same benchmark code, e.g.
+      mvn package -Pexamples-jmh -Dnumbers.fraction.version=1.3 -Duberjar.name=examples-jmh-fraction-1.3
+      The benchmark code must only use API available in the released version. -->
+    <numbers.fraction.version>${project.version}</numbers.fraction.version>
     <project.mainClass>org.openjdk.jmh.Main</project.mainClass>
     <!-- Disable analysis for benchmarking code. -->
     <pmd.skip>true</pmd.skip>
@@ -255,6 +262,9 @@
 
            Build using a released version of commons-numbers-core:
            mvn package -Pexamples-jmh -Dnumbers.core.version=1.3 -Duberjar.name=examples-jmh-1.3
+
+           Build using a released version of commons-numbers-fraction:
+           mvn package -Pexamples-jmh -Dnumbers.fraction.version=1.3 -Duberjar.name=examples-jmh-fraction-1.3
       -->
       <id>examples-jmh</id>
       <build>
