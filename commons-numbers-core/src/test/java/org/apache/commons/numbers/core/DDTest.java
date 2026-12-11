@@ -2258,6 +2258,49 @@ class DDTest {
         Assertions.assertEquals(t.lo(), s.lo(), () -> msg.get() + "^-1 lo");
     }
 
+    /**
+     * Test a negative exponent with a result near the lower limit of the {@code double} range.
+     * The result is computed as the reciprocal of {@code x^-n}. Without hardware FMA the
+     * reciprocal uses the software split of the argument, which overflows above approximately
+     * 2^996, and the result is NaN.
+     */
+    @Test
+    void testPowNegativeExponentNearLimit() {
+        final DD two = DD.of(2);
+        // Intermediate 2^996: supported on all platforms
+        assertPowerOfTwo(two.pow(-996), -996);
+
+        // Intermediate 2^1000: the result is normal but requires FMA for the reciprocal
+        final DD r = two.pow(-1000);
+        final DD s = DD.of(0x1.0p1000).reciprocal();
+        if (FMASupport.isHardwareFMA()) {
+            assertPowerOfTwo(r, -1000);
+            assertPowerOfTwo(s, -1000);
+        } else {
+            Assertions.assertTrue(Double.isNaN(r.hi()), () -> "2^-1000 without FMA: " + r);
+            Assertions.assertTrue(Double.isNaN(s.hi()), () -> "1 / 2^1000 without FMA: " + s);
+        }
+
+        // The scaled power supports results near the limits on all platforms
+        final long[] exp = {0};
+        for (final int n : new int[] {-1000, -1024, -1074}) {
+            final DD f = two.pow(n, exp);
+            Assertions.assertEquals(Math.scalb(1.0, n), Math.scalb(f.hi(), (int) exp[0]), () -> "2^" + n);
+            Assertions.assertEquals(0, f.lo(), () -> "2^" + n + " lo");
+        }
+    }
+
+    /**
+     * Assert the value is exactly 2^n.
+     *
+     * @param x Value.
+     * @param n Power of 2.
+     */
+    private static void assertPowerOfTwo(DD x, int n) {
+        Assertions.assertEquals(Math.scalb(1.0, n), x.hi(), () -> "2^" + n + " hi");
+        Assertions.assertEquals(0, x.lo(), () -> "2^" + n + " lo");
+    }
+
     static Stream<Arguments> testPowEdgeCases() {
         final Stream.Builder<Arguments> builder = Stream.builder();
         final UniformRandomProvider rng = createRNG();
