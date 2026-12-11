@@ -180,24 +180,22 @@ class FractionTest {
             final BigInteger yn = num(y);
             final BigInteger yd = den(y);
             final BigInteger bv = BigInteger.valueOf(v);
-            // Operations with Integer.MIN_VALUE may throw for a representable result
-            final boolean minValue = isMinValue(x) || isMinValue(y) || v == Integer.MIN_VALUE;
-            assertLowestTerms(() -> x.add(y), xn.multiply(yd).add(yn.multiply(xd)), xd.multiply(yd), minValue);
-            assertLowestTerms(() -> x.subtract(y), xn.multiply(yd).subtract(yn.multiply(xd)), xd.multiply(yd), minValue);
-            assertLowestTerms(() -> x.multiply(y), xn.multiply(yn), xd.multiply(yd), minValue);
-            assertLowestTerms(() -> x.add(v), xn.add(bv.multiply(xd)), xd, minValue);
-            assertLowestTerms(() -> x.subtract(v), xn.subtract(bv.multiply(xd)), xd, minValue);
-            assertLowestTerms(() -> x.multiply(v), xn.multiply(bv), xd, minValue);
-            assertLowestTerms(x::negate, xn.negate(), xd, minValue);
-            assertLowestTerms(x::abs, xn.abs(), xd.abs(), minValue);
-            final int e = rng.nextInt(-3, 4);
+            assertLowestTerms(() -> x.add(y), xn.multiply(yd).add(yn.multiply(xd)), xd.multiply(yd));
+            assertLowestTerms(() -> x.subtract(y), xn.multiply(yd).subtract(yn.multiply(xd)), xd.multiply(yd));
+            assertLowestTerms(() -> x.multiply(y), xn.multiply(yn), xd.multiply(yd));
+            assertLowestTerms(() -> x.add(v), xn.add(bv.multiply(xd)), xd);
+            assertLowestTerms(() -> x.subtract(v), xn.subtract(bv.multiply(xd)), xd);
+            assertLowestTerms(() -> x.multiply(v), xn.multiply(bv), xd);
+            assertLowestTerms(x::negate, xn.negate(), xd);
+            assertLowestTerms(x::abs, xn.abs(), xd.abs());
+            final int e = rng.nextInt(-31, 32);
             if (!x.isZero()) {
-                assertLowestTerms(x::reciprocal, xd, xn, minValue);
-                assertLowestTerms(() -> y.divide(x), yn.multiply(xd), yd.multiply(xn), minValue);
-                assertLowestTerms(() -> x.pow(e), e < 0 ? xd.pow(-e) : xn.pow(e), e < 0 ? xn.pow(-e) : xd.pow(e), minValue);
+                assertLowestTerms(x::reciprocal, xd, xn);
+                assertLowestTerms(() -> y.divide(x), yn.multiply(xd), yd.multiply(xn));
+                assertLowestTerms(() -> x.pow(e), e < 0 ? xd.pow(-e) : xn.pow(e), e < 0 ? xn.pow(-e) : xd.pow(e));
             }
             if (v != 0) {
-                assertLowestTerms(() -> x.divide(v), xn, xd.multiply(bv), minValue);
+                assertLowestTerms(() -> x.divide(v), xn, xd.multiply(bv));
             }
         }
     }
@@ -211,25 +209,22 @@ class FractionTest {
      * @param op Operation.
      * @param num Exact numerator (not reduced).
      * @param den Exact denominator (not reduced).
-     * @param minValue Set to true to allow an {@link ArithmeticException} for any result
-     * (an argument uses {@link Integer#MIN_VALUE}).
      */
-    private static void assertLowestTerms(Supplier<Fraction> op, BigInteger num, BigInteger den, boolean minValue) {
+    private static void assertLowestTerms(Supplier<Fraction> op, BigInteger num, BigInteger den) {
         final Fraction f;
         try {
             f = op.get();
         } catch (final ArithmeticException ex) {
-            if (minValue) {
-                return;
-            }
-            // The reduced result must have a magnitude of 2^31 or more in the numerator or
-            // denominator. Note: A magnitude of 2^31 is representable using Integer.MIN_VALUE
-            // with the sign moved to the other part; the operations do not attempt this.
+            // The operation failed: assert the reduced result is not representable using int.
+            // The reduced result must have a magnitude above 2^31 in the numerator or
+            // denominator. A magnitude of 2^31 is representable using Integer.MIN_VALUE
+            // with the sign moved to the other part (the parts are coprime so only one
+            // part can have a magnitude of 2^31).
             final BigInteger g = num.gcd(den);
             final BigInteger n = num.divide(g).abs();
             final BigInteger d = den.divide(g).abs();
             final BigInteger max = BigInteger.ONE.shiftLeft(31);
-            Assertions.assertTrue(n.compareTo(max) >= 0 || d.compareTo(max) >= 0,
+            Assertions.assertTrue(n.compareTo(max) > 0 || d.compareTo(max) > 0,
                 () -> "Representable result threw: " + num + " / " + den);
             return;
         }
@@ -246,16 +241,48 @@ class FractionTest {
         }
     }
 
-    private static boolean isMinValue(Fraction f) {
-        return f.getNumerator() == Integer.MIN_VALUE || f.getDenominator() == Integer.MIN_VALUE;
-    }
-
     private static BigInteger num(Fraction f) {
         return BigInteger.valueOf(f.getNumerator());
     }
 
     private static BigInteger den(Fraction f) {
         return BigInteger.valueOf(f.getDenominator());
+    }
+
+    /**
+     * Test operations with a result that is representable using {@link Integer#MIN_VALUE}:
+     * the greatest common divisor of the arguments is 2^31; or the result has a part with a
+     * magnitude of 2^31 (NUMBERS-225).
+     */
+    @Test
+    void testNumbers225() {
+        final int min = Integer.MIN_VALUE;
+        final int max = Integer.MAX_VALUE;
+        // gcd(MIN_VALUE, MIN_VALUE)
+        final Fraction x = Fraction.of(min, -max);
+        assertFraction(1, 1, x.divide(x));
+        assertFraction(1, 1, x.multiply(x.reciprocal()));
+        assertFraction(-1, max, x.divide(min));
+        assertFraction(-3, -1, Fraction.of(3, min).multiply(min));
+        assertFraction(1, min, Fraction.of(1, min).add(Fraction.of(-3, min)).multiply(Fraction.of(1, -2)));
+        assertFraction(-(1 << 30) + 1, -(1 << 30), Fraction.of(1, min).subtract(Fraction.of(max, min)));
+        assertFraction(1, -1, Fraction.of(1, min).subtract(Fraction.of(-max, min)));
+        assertFraction(0, 1, Fraction.of(1, min).subtract(Fraction.of(1, min)));
+        assertFraction(0, 1, Fraction.of(1, min).add(Fraction.of(-1, min)));
+        // A part with a magnitude of 2^31
+        final Fraction maxValue = Fraction.of(max);
+        assertFraction(min, -1, maxValue.add(Fraction.ONE));
+        assertFraction(min, -1, maxValue.add(1));
+        assertFraction(min, -1, maxValue.subtract(Fraction.of(-1)));
+        assertFraction(min, -1, maxValue.subtract(-1));
+        assertFraction(min, -max, Fraction.ONE.add(Fraction.of(1, max)));
+        assertFraction(min, max, Fraction.of(1, -max).subtract(1));
+        assertFraction(min, max, x.multiply(-1));
+        assertFraction(min, -1, Fraction.of(2).pow(31));
+        assertFraction(min, -1, Fraction.of(1, 2).pow(-31));
+        assertFraction(-1, min, Fraction.of(1, 2).pow(31));
+        assertFraction(1, min, Fraction.of(-1, 2).pow(31));
+        assertFraction(min, 1, Fraction.of(2, -1).pow(31));
     }
 
     /**
@@ -820,7 +847,6 @@ class FractionTest {
         testCases.add(new BinaryOperatorTestCase(1, Integer.MAX_VALUE, 1, Integer.MAX_VALUE - 1, 0, 0));
         testCases.add(new BinaryOperatorTestCase(Integer.MIN_VALUE, 5, -1, 5, 0, 0));
         testCases.add(new BinaryOperatorTestCase(Integer.MIN_VALUE, 1, -1, 1, 0, 0));
-        testCases.add(new BinaryOperatorTestCase(Integer.MAX_VALUE, 1, 1, 1, 0, 0));
         testCases.add(new BinaryOperatorTestCase(3, 327680, 2, 59049, 0, 0));
         testCases.add(new BinaryOperatorTestCase(1, 2, Integer.MIN_VALUE, -2, 0, 0));
         return testCases;
@@ -833,7 +859,6 @@ class FractionTest {
     private static List<BinaryIntOperatorTestCase> addIntOverflowTestCases() {
         final List<BinaryIntOperatorTestCase> testCases = new ArrayList<>();
         testCases.add(new BinaryIntOperatorTestCase(Integer.MIN_VALUE, 1, -1, 0, 0));
-        testCases.add(new BinaryIntOperatorTestCase(Integer.MAX_VALUE, 1, 1, 0, 0));
         testCases.add(new BinaryIntOperatorTestCase(1, 2, Integer.MIN_VALUE / -2, 0, 0));
         return testCases;
     }
@@ -899,7 +924,6 @@ class FractionTest {
         testCases.add(new BinaryOperatorTestCase(1, Integer.MAX_VALUE, 1, Integer.MAX_VALUE - 1, 0, 0));
         testCases.add(new BinaryOperatorTestCase(Integer.MIN_VALUE, 5, 1, 5, 0, 0));
         testCases.add(new BinaryOperatorTestCase(Integer.MIN_VALUE, 1, 1, 1, 0, 0));
-        testCases.add(new BinaryOperatorTestCase(Integer.MAX_VALUE, 1, -1, 1, 0, 0));
         testCases.add(new BinaryOperatorTestCase(3, 327680, 2, 59049, 0, 0));
         testCases.add(new BinaryOperatorTestCase(1, 2, Integer.MIN_VALUE, 2, 0, 0));
         return testCases;
@@ -912,7 +936,6 @@ class FractionTest {
     private static List<BinaryIntOperatorTestCase> subtractIntOverflowTestCases() {
         final List<BinaryIntOperatorTestCase> testCases = new ArrayList<>();
         testCases.add(new BinaryIntOperatorTestCase(Integer.MIN_VALUE, 1, 1, 0, 0));
-        testCases.add(new BinaryIntOperatorTestCase(Integer.MAX_VALUE, 1, -1, 0, 0));
         testCases.add(new BinaryIntOperatorTestCase(1, 2, Integer.MIN_VALUE / 2, 0, 0));
         return testCases;
     }

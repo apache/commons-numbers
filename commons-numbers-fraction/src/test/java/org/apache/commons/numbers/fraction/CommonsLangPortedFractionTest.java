@@ -807,8 +807,11 @@ class CommonsLangPortedFractionTest {
         assertEquals(Integer.MAX_VALUE, f.getNumerator());
         assertEquals(1, f.getDenominator());
 
-        final Fraction overflower = f;
-        assertThrows(ArithmeticException.class, () -> overflower.add(Fraction.ONE)); // should overflow
+        // Note: Commons Lang overflows here. A numerator of 2^31 is represented using
+        // Integer.MIN_VALUE with the sign moved to the denominator.
+        f = f.add(Fraction.ONE);
+        assertEquals(Integer.MIN_VALUE, f.getNumerator());
+        assertEquals(-1, f.getDenominator());
 
         // denominator should not be a multiple of 2 or 3 to trigger overflow
         assertOperationThrows(ArithmeticException.class, Fraction.of(Integer.MIN_VALUE, 5), Fraction.of(-1, 5), Fraction::add);
@@ -908,7 +911,11 @@ class CommonsLangPortedFractionTest {
 
         assertOperationThrows(ArithmeticException.class, Fraction.of(Integer.MIN_VALUE, 1), Fraction.ONE, Fraction::subtract);
 
-        assertOperationThrows(ArithmeticException.class, Fraction.of(Integer.MAX_VALUE, 1), Fraction.ONE.negate(), Fraction::subtract);
+        // Note: Commons Lang overflows here. A numerator of 2^31 is represented using
+        // Integer.MIN_VALUE with the sign moved to the denominator.
+        f = Fraction.of(Integer.MAX_VALUE, 1).subtract(Fraction.ONE.negate());
+        assertEquals(Integer.MIN_VALUE, f.getNumerator());
+        assertEquals(-1, f.getDenominator());
 
         // Should overflow
         assertOperationThrows(ArithmeticException.class, Fraction.of(3, 327680), Fraction.of(2, 59049), Fraction::subtract);

@@ -63,6 +63,9 @@ public final class Fraction
     /** The overflow limit for conversion from a double (2^31). */
     private static final long OVERFLOW = 1L << 31;
 
+    /** Magnitude of {@link Integer#MIN_VALUE}: 2<sup>31</sup>. */
+    private static final long TWO_POW_31 = 1L << 31;
+
     /** The numerator of this fraction reduced to lowest terms. */
     private final int numerator;
 
@@ -358,6 +361,74 @@ public final class Fraction
     }
 
     /**
+     * Create a fraction given the numerator and denominator in lowest terms.
+     *
+     * <p>The numerator and denominator must be coprime and non-zero. A part with a
+     * magnitude of 2<sup>31</sup> is represented using {@link Integer#MIN_VALUE} with
+     * the sign moved to the other part.
+     *
+     * @param num Numerator.
+     * @param den Denominator.
+     * @return a new instance.
+     * @throws ArithmeticException if the numerator or denominator cannot be represented
+     * in an {@code int}.
+     */
+    private static Fraction ofReduced(final long num, final long den) {
+        final int n = (int) num;
+        final int d = (int) den;
+        if (n == num) {
+            if (d == den) {
+                // Common case: both parts fit in an int
+                return ofReduced(n, d);
+            }
+            // Edge cases: A part with a magnitude of 2^31 is represented using
+            // Integer.MIN_VALUE with the sign moved to the other part. The other part
+            // cannot also have a magnitude of 2^31 (the parts are coprime) so it can be
+            // negated.
+            if (den == TWO_POW_31) {
+                return new Fraction(-n, Integer.MIN_VALUE);
+            }
+        } else if (num == TWO_POW_31 && d == den) {
+            return new Fraction(Integer.MIN_VALUE, -d);
+        }
+        throw new ArithmeticException("integer overflow");
+    }
+
+    /**
+     * Create a fraction given the numerator and denominator. The fraction is reduced
+     * to lowest terms.
+     *
+     * <p>This method supports the exact result of an operation on fractions computed
+     * using a {@code long}. The numerator and denominator must have a magnitude below
+     * 2<sup>63</sup>, and the denominator must be non-zero.
+     *
+     * @param num Numerator.
+     * @param den Denominator.
+     * @return a new instance.
+     * @throws ArithmeticException if the reduced numerator or denominator cannot be
+     * represented in an {@code int}.
+     */
+    private static Fraction reduce(final long num, final long den) {
+        if (num == 0) {
+            return ZERO;
+        }
+        final long d = ArithmeticUtils.gcd(num, den);
+        return ofReduced(num / d, den / d);
+    }
+
+    /**
+     * Test if both values are {@link Integer#MIN_VALUE}. The greatest common divisor
+     * of the values is then 2<sup>31</sup>, which cannot be represented as an {@code int}.
+     *
+     * @param a Value.
+     * @param b Value.
+     * @return true if both values are {@code Integer.MIN_VALUE}
+     */
+    private static boolean isMinValuePair(final int a, final int b) {
+        return a == Integer.MIN_VALUE && b == Integer.MIN_VALUE;
+    }
+
+    /**
      * Returns a {@code Fraction} instance representing the specified string {@code s}.
      *
      * <p>If {@code s} is {@code null}, then a {@code NullPointerException} is thrown.
@@ -555,7 +626,7 @@ public final class Fraction
         }
         // Convert to numerator with same effective denominator.
         // The result is in lowest terms: gcd(n + v * d, d) = gcd(n, d) = 1.
-        final int num = Math.toIntExact(numerator + (long) value * denominator);
+        final long num = numerator + (long) value * denominator;
         return num == 0 ? ZERO : ofReduced(num, denominator);
     }
 
@@ -594,7 +665,7 @@ public final class Fraction
         }
         // Convert to numerator with same effective denominator.
         // The result is in lowest terms: gcd(n - v * d, d) = gcd(n, d) = 1.
-        final int num = Math.toIntExact(numerator - (long) value * denominator);
+        final long num = numerator - (long) value * denominator;
         return num == 0 ? ZERO : ofReduced(num, denominator);
     }
 
@@ -630,6 +701,14 @@ public final class Fraction
             return isAdd ? value : value.negate();
         }
 
+        if (isMinValuePair(denominator, value.denominator)) {
+            // gcd(u', v') = 2^31: Add or subtract the numerators of the common denominator
+            return reduce(isAdd ?
+                          (long) numerator + value.numerator :
+                          (long) numerator - value.numerator,
+                          Integer.MIN_VALUE);
+        }
+
         /*
          * Let the two fractions be u/u' and v/v', and d1 = gcd(u', v').
          * First, compute t, defined as:
@@ -661,9 +740,8 @@ public final class Fraction
          */
         final long d2 = ArithmeticUtils.gcd(t, d1);
         // result is (t/d2) / (u'/d1)(v'/d2)
-        return ofReduced(Math.toIntExact(t / d2),
-                         Math.multiplyExact(denominator / d1,
-                                            value.denominator / (int) d2));
+        return ofReduced(t / d2,
+                         (long) (denominator / d1) * (value.denominator / (int) d2));
     }
 
     /**
@@ -684,8 +762,12 @@ public final class Fraction
         // knuth 4.5.1
         // Make sure we don't overflow unless the result *must* overflow.
         // (see multiply(Fraction) using value / 1 as the argument).
+        if (isMinValuePair(value, denominator)) {
+            // gcd = 2^31: Reduce the exact result
+            return reduce((long) numerator * value, denominator);
+        }
         final int d2 = ArithmeticUtils.gcd(value, denominator);
-        return ofReduced(Math.multiplyExact(numerator, value / d2),
+        return ofReduced((long) numerator * (value / d2),
                          denominator / d2);
     }
 
@@ -722,10 +804,14 @@ public final class Fraction
     private Fraction multiply(int num, int den) {
         // knuth 4.5.1
         // Make sure we don't overflow unless the result *must* overflow.
+        if (isMinValuePair(numerator, den) || isMinValuePair(num, denominator)) {
+            // gcd = 2^31: Reduce the exact result
+            return reduce((long) numerator * num, (long) denominator * den);
+        }
         final int d1 = ArithmeticUtils.gcd(numerator, den);
         final int d2 = ArithmeticUtils.gcd(num, denominator);
-        return ofReduced(Math.multiplyExact(numerator / d1, num / d2),
-                         Math.multiplyExact(denominator / d2, den / d1));
+        return ofReduced((long) (numerator / d1) * (num / d2),
+                         (long) (denominator / d2) * (den / d1));
     }
 
     /**
@@ -750,9 +836,13 @@ public final class Fraction
         // knuth 4.5.1
         // Make sure we don't overflow unless the result *must* overflow.
         // (see multiply(Fraction) using 1 / value as the argument).
+        if (isMinValuePair(numerator, value)) {
+            // gcd = 2^31: Reduce the exact result
+            return reduce(numerator, (long) denominator * value);
+        }
         final int d1 = ArithmeticUtils.gcd(numerator, value);
         return ofReduced(numerator / d1,
-                         Math.multiplyExact(denominator, value / d1));
+                         (long) denominator * (value / d1));
     }
 
     /**
@@ -800,8 +890,8 @@ public final class Fraction
             return ZERO;
         }
         if (exponent > 0) {
-            return ofReduced(ArithmeticUtils.pow(numerator, exponent),
-                             ArithmeticUtils.pow(denominator, exponent));
+            return ofReduced(pow(numerator, exponent),
+                             pow(denominator, exponent));
         }
         if (exponent == -1) {
             return this.reciprocal();
@@ -811,8 +901,26 @@ public final class Fraction
             return ofReduced(ArithmeticUtils.pow(denominator, Integer.MAX_VALUE) * denominator,
                              ArithmeticUtils.pow(numerator, Integer.MAX_VALUE) * numerator);
         }
-        return ofReduced(ArithmeticUtils.pow(denominator, -exponent),
-                         ArithmeticUtils.pow(numerator, -exponent));
+        return ofReduced(pow(denominator, -exponent),
+                         pow(numerator, -exponent));
+    }
+
+    /**
+     * Raise an int to a positive power. The result is returned as a {@code long} to
+     * support the power 2<sup>31</sup>, which cannot be represented as an {@code int}.
+     *
+     * @param k Number to raise.
+     * @param e Exponent (must be positive).
+     * @return k<sup>e</sup>
+     * @throws ArithmeticException if the result would overflow an {@code int} and is not
+     * 2<sup>31</sup>.
+     */
+    private static long pow(final int k, final int e) {
+        // The only power with a magnitude of 2^31 and e > 1 is (+/-2)^31;
+        // (-2)^31 is Integer.MIN_VALUE.
+        return k == 2 && e == 31 ?
+            TWO_POW_31 :
+            ArithmeticUtils.pow(k, e);
     }
 
     /**
