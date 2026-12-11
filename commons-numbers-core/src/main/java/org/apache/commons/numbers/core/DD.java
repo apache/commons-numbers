@@ -301,10 +301,10 @@ public final class DD
     /** The value 1022 converted for use if using {@link Integer#compareUnsigned(int, int)}.
      * This requires adding {@link Integer#MIN_VALUE} to 1022. */
     private static final int CMP_UNSIGNED_1022 = Integer.MIN_VALUE + 1022;
-    /** 2^512. */
-    private static final double TWO_POW_512 = 0x1.0p512;
-    /** 2^-512. */
-    private static final double TWO_POW_M512 = 0x1.0p-512;
+    /** 2^1023. */
+    private static final double TWO_POW_1023 = 0x1.0p1023;
+    /** 2^-1022. */
+    private static final double TWO_POW_M1022 = 0x1.0p-1022;
     /** 2^53. Any double with a magnitude above this is an even integer. */
     private static final double TWO_POW_53 = 0x1.0p53;
     /** Mask to extract the high 32-bits from a long. */
@@ -1897,8 +1897,9 @@ public final class DD
      *
      * <p>The implementation computes using a single multiplication if {@code exp}
      * is in {@code [-1022, 1023]}. Otherwise the parts {@code (x, xx)} are scaled by
-     * repeated multiplication by power-of-two factors. The result is exact unless the scaling
-     * generates sub-normal parts; in this case precision may be lost by a single rounding.
+     * repeated multiplication by power-of-two factors (at most three). The result is exact
+     * unless the scaling generates sub-normal parts, in which case precision may be lost by a
+     * single rounding, or overflows to infinity.
      *
      * @param exp Power of two scale factor.
      * @return the result
@@ -1914,63 +1915,39 @@ public final class DD
             return new DD(x * s, xx * s);
         }
 
-        // Scale by multiples of 2^512 (largest representable power of 2).
-        // Scaling requires max 5 multiplications to under/overflow any normal value.
-        // Break this down into e.g.: 2^512^(exp / 512) * 2^(exp % 512)
-        // Number of multiples n = exp / 512   : exp >>> 9
-        // Remainder           m = exp % 512   : exp & 511  (exp must be positive)
-        final int n;
-        final int m;
-        double p;
+        // Scale by 2^exp = 2^m * p^k with 2^m and p normal: p = 2^-1022 (down) or 2^1023 (up),
+        // k = 1 or 2. Normal factors avoid sub-normal operands, which are slow on some CPUs.
+        // Up-scaling is exact until overflow. When down-scaling the factor 2^m is applied
+        // first; a product that becomes sub-normal (a single rounding) is made zero by the next
+        // factor 2^-1022, so the result is rounded at most once (as Math.scalb).
+        // A finite non-zero result is possible for exp in [1024, 2097] (up-scaling) or
+        // [-2098, -1023] (down-scaling). Outside these ranges 2^m = p, which overflows
+        // (+/-infinity) or underflows (+/-0.0) any non-zero finite value.
+        // Zero, infinity and NaN are unchanged.
+        final double s;
+        final double p;
         if (exp < 0) {
-            // Downscaling
-            // (Note: Using an unsigned shift handles negation of min value: -2^31)
-            n = -exp >>> 9;
-            // m = exp % 512
-            m = -(-exp & 511);
-            p = TWO_POW_M512;
+            // exp <= -1023
+            p = TWO_POW_M1022;
+            if (exp >= -2044) {
+                // 2^m in [2^-1022, 2^-1]
+                s = twoPow(exp + 1022);
+                return new DD(x * s * p, xx * s * p);
+            }
+            // 2^m in [2^-54, 2^-1]
+            s = exp < -2098 ? p : twoPow(exp + 2044);
         } else {
-            // Upscaling
-            n = exp >>> 9;
-            m = exp & 511;
-            p = TWO_POW_512;
+            // exp >= 1024
+            p = TWO_POW_1023;
+            if (exp <= 2046) {
+                // 2^m in [2^1, 2^1023]
+                s = twoPow(exp - 1023);
+                return new DD(x * s * p, xx * s * p);
+            }
+            // 2^m in [2^1, 2^51]
+            s = exp > 2097 ? p : twoPow(exp - 2046);
         }
-
-        // Multiply by the remainder scaling factor first. The remaining multiplications
-        // are either 2^512 or 2^-512.
-        // Down-scaling to sub-normal will use the final multiplication into a sub-normal result.
-        // Note here that n >= 1 as the n in [-1022, 1023] case has been handled.
-
-        final double z0;
-        final double z1;
-
-        // Handle n : 1, 2, 3, 4, 5
-        if (n >= 5) {
-            // n >= 5 will be over/underflow. Use an extreme scale factor.
-            // Do not use +/- infinity as this creates NaN if x = 0.
-            // p -> 2^1023 or 2^-1025
-            p *= p * 0.5;
-            z0 = x * p * p * p;
-            z1 = xx * p * p * p;
-            return new DD(z0, z1);
-        }
-
-        final double s = twoPow(m);
-        if (n == 4) {
-            z0 = x * s * p * p * p * p;
-            z1 = xx * s * p * p * p * p;
-        } else if (n == 3) {
-            z0 = x * s * p * p * p;
-            z1 = xx * s * p * p * p;
-        } else if (n == 2) {
-            z0 = x * s * p * p;
-            z1 = xx * s * p * p;
-        } else {
-            // n = 1. Occurs only if exp = -1023.
-            z0 = x * s * p;
-            z1 = xx * s * p;
-        }
-        return new DD(z0, z1);
+        return new DD(x * s * p * p, xx * s * p * p);
     }
 
     /**
