@@ -281,8 +281,8 @@ public enum Norm {
         // if the max is not finite, then one of the inputs must not have
         // been finite
         if (!Double.isFinite(max)) {
-            // let the standard multiply operation determine whether to return NaN or infinite
-            return xabs * yabs;
+            // let the standard addition operation determine whether to return NaN or infinite
+            return xabs + yabs;
         } else if (Math.getExponent(max) - Math.getExponent(min) > EXP_DIFF_THRESHOLD_2D) {
             // value is completely dominated by max; just return max
             return max;
@@ -342,9 +342,9 @@ public enum Norm {
         // if the max is not finite, then one of the inputs must not have
         // been finite
         if (!Double.isFinite(max)) {
-            // let the standard multiply operation determine whether to
+            // let the standard addition operation determine whether to
             // return NaN or infinite
-            return xabs * yabs * zabs;
+            return xabs + yabs + zabs;
         }
 
         // compute the scale and rescale values

@@ -134,6 +134,22 @@ class NormTest {
     }
 
     @Test
+    void testEuclideanInfiniteAndZero() {
+        Assertions.assertEquals(Double.POSITIVE_INFINITY,
+                Norm.L2.of(Double.POSITIVE_INFINITY, 0d));
+        Assertions.assertEquals(Double.POSITIVE_INFINITY,
+                Norm.L2.of(0d, Double.NEGATIVE_INFINITY));
+        Assertions.assertEquals(Double.POSITIVE_INFINITY,
+                Norm.L2.of(Double.POSITIVE_INFINITY, 0d, 1d));
+        Assertions.assertEquals(Double.POSITIVE_INFINITY,
+                Norm.L2.of(0d, Double.NEGATIVE_INFINITY, 0d));
+        Assertions.assertEquals(Double.NaN,
+                Norm.L2.of(Double.POSITIVE_INFINITY, Double.NaN));
+        Assertions.assertEquals(Double.NaN,
+                Norm.L2.of(Double.POSITIVE_INFINITY, 0d, Double.NaN));
+    }
+
+    @Test
     void testEuclidean_2d_scaled() {
         // arrange
         final double[] ones = new double[] {1, 1};
