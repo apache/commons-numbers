@@ -428,6 +428,15 @@ class StirlingTest {
     }
 
     @Test
+    void testS2PartitionGenerationZeroSubsetsNonEmpty() {
+        Assertions.assertEquals(0, s2PartitionGenerator(1, 0).size());
+        Assertions.assertEquals(0, s2PartitionGenerator(3, 0).size());
+        final Iterator<int[][]> iterator = Stirling.S2.of(3, 0).partitionGenerator().iterator();
+        Assertions.assertFalse(iterator.hasNext());
+        Assertions.assertThrows(NoSuchElementException.class, iterator::next);
+    }
+
+    @Test
     void testS2MoreRequiredSubsetThanItems() {
         Assertions.assertThrows(IllegalArgumentException.class,
                                 () -> s2PartitionGenerator(2, 3));
