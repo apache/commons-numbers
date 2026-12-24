@@ -56,6 +56,13 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="w15115">
+        "Norm.L2": Fix returning NaN for infinite and zero 2D/3D inputs.
+      </action>
+      <action dev="aherbert" type="fix" due-to="w15115">
+        "Stirling.S2": Fix infinite loop in Stirling.S2 partition iterator when
+        n > 0 and k == 0.
+      </action>
       <action dev="aherbert" type="fix" due-to="Alex Herbert" issue="NUMBERS-225">
         "Fraction": Arithmetic operations no longer throw for a result that is representable
         using Integer.MIN_VALUE: the greatest common divisor of the arguments is 2^31; or the
