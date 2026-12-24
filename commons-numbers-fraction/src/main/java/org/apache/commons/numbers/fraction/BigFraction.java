@@ -435,11 +435,13 @@ public final class BigFraction
      * @throws ArithmeticException if the denominator is zero.
      */
     public static BigFraction of(final BigInteger num, final BigInteger den) {
-        if (num.signum() == 0) {
-            return ZERO;
-        }
+        Objects.requireNonNull(num);
+        Objects.requireNonNull(den);
         if (den.signum() == 0) {
             throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
+        }
+        if (num.signum() == 0) {
+            return ZERO;
         }
         if (num.equals(den)) {
             return ONE;

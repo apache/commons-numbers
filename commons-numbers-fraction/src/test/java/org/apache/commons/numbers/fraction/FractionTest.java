@@ -69,6 +69,7 @@ class FractionTest {
 
         // Divide by zero
         Assertions.assertThrows(ArithmeticException.class, () -> Fraction.of(1, 0));
+        Assertions.assertThrows(ArithmeticException.class, () -> Fraction.of(0, 0));
     }
 
     @Test
