@@ -594,6 +594,9 @@ public final class Stirling {
             /** Generates next partition. */
             private void calculateNext() {
                 hasNext = partitionCount < stirlingS2;
+                if (!hasNext) {
+                    return;
+                }
 
                 if (numberOfElements > 0) {
                     while (true) {
