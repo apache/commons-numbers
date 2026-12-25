@@ -57,6 +57,10 @@ If the output is not quite correct, check for invisible trailing spaces!
 New features, updates and bug fixes.
 ">
       <action dev="aherbert" type="fix" due-to="w15115">
+        "Fraction/BigFraction": Validate zero denominator and null arguments before
+        zero-numerator fast path in constructor method.
+      </action>
+      <action dev="aherbert" type="fix" due-to="w15115">
         "Norm.L2": Fix returning NaN for infinite and zero 2D/3D inputs.
       </action>
       <action dev="aherbert" type="fix" due-to="w15115">
