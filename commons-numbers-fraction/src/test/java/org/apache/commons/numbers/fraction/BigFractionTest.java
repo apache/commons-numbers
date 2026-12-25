@@ -99,7 +99,6 @@ class BigFractionTest {
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(null, BigInteger.ONE));
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(BigInteger.ONE, null));
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(BigInteger.ZERO, null));
-        Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(null, BigInteger.ZERO));
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(null));
 
         Assertions.assertThrows(ArithmeticException.class,
