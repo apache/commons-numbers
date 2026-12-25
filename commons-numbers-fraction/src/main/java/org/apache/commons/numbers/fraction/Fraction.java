@@ -329,11 +329,11 @@ public final class Fraction
      * @return a new instance.
      */
     public static Fraction of(final int num, final int den) {
-        if (num == 0) {
-            return ZERO;
-        }
         if (den == 0) {
             throw new FractionException(FractionException.ERROR_ZERO_DENOMINATOR);
+        }
+        if (num == 0) {
+            return ZERO;
         }
         if (num == den) {
             return ONE;

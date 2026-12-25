@@ -91,10 +91,14 @@ class BigFractionTest {
 
         // Divide by zero
         Assertions.assertThrows(ArithmeticException.class, () -> BigFraction.of(BigInteger.ONE, BigInteger.ZERO));
+        Assertions.assertThrows(ArithmeticException.class, () -> BigFraction.of(BigInteger.ZERO, BigInteger.ZERO));
+        Assertions.assertThrows(ArithmeticException.class, () -> BigFraction.of(0, 0));
+        Assertions.assertThrows(ArithmeticException.class, () -> BigFraction.of(0L, 0L));
 
         // Null pointers
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(null, BigInteger.ONE));
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(BigInteger.ONE, null));
+        Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(BigInteger.ZERO, null));
         Assertions.assertThrows(NullPointerException.class, () -> BigFraction.of(null));
 
         Assertions.assertThrows(ArithmeticException.class,
