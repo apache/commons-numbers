@@ -70,6 +70,12 @@ public final class Quaternion implements Serializable {
     /** The number of parts when parsing a text representation of the quaternion. */
     private static final int NUMBER_OF_PARTS = 4;
 
+    /** Scale factor (a power of 2) to normalize a quaternion with a sub-normal norm. */
+    private static final double SCALE_UP = 0x1.0p1000;
+    /** Scale factor (a power of 2) to normalize a quaternion with finite components
+     * and a norm that overflows. The norm is at most twice the largest component. */
+    private static final double SCALE_DOWN = 0x1.0p-2;
+
     /** For enabling specialized method implementations. */
     private final Type type;
     /** First component (scalar part). */
@@ -402,11 +408,12 @@ public final class Quaternion implements Serializable {
 
     /**
      * Computes the normalized quaternion (the versor of the instance).
-     * The norm of the quaternion must not be near zero.
+     * The components of the quaternion must be finite, and at least one of them
+     * must be non-zero.
      *
      * @return a normalized quaternion.
-     * @throws IllegalStateException if the norm of the quaternion is NaN, infinite,
-     *      or near zero.
+     * @throws IllegalStateException if the norm of the quaternion is zero, or if any
+     *      component is NaN or infinite.
      */
     public Quaternion normalize() {
         switch (type) {
@@ -414,14 +421,25 @@ public final class Quaternion implements Serializable {
         case POSITIVE_POLAR_FORM:
             return this;
         case DEFAULT:
-            final double norm = norm();
+            Quaternion q = this;
+            double norm = norm();
 
-            if (norm < Precision.SAFE_MIN ||
+            // A sub-normal norm has a reduced precision, and the norm of finite
+            // components may overflow: scale the components.
+            if (norm < Precision.SAFE_MIN) {
+                q = multiply(SCALE_UP);
+                norm = q.norm();
+            } else if (norm == Double.POSITIVE_INFINITY) {
+                q = multiply(SCALE_DOWN);
+                norm = q.norm();
+            }
+
+            if (norm == 0 ||
                 !Double.isFinite(norm)) {
                 throw new IllegalStateException(ILLEGAL_NORM_MSG + norm);
             }
 
-            final Quaternion unit = divide(norm);
+            final Quaternion unit = q.divide(norm);
 
             return w >= 0 ?
                 new Quaternion(Type.POSITIVE_POLAR_FORM, unit) :

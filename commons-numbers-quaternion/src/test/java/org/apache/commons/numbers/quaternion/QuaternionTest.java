@@ -336,28 +336,41 @@ class QuaternionTest {
         Assertions.assertSame(versor.normalize(), versor);
     }
 
+    /**
+     * The norm of the quaternion scaled by 2^exp is sub-normal, or it overflows although
+     * the components are finite.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        // Norm is sub-normal
+        "1, 0, 0, 0, -1074",
+        "0, 0, -1, 0, -1074",
+        "1, 1, 0, 0, -1074",
+        "-1, 1, -1, 1, -1074",
+        "3, 0, 0, -4, -1074",
+        "1, 0, 1, 0, -1024",
+        // Components are sub-normal, norm is normal
+        "3, 0, 4, 0, -1024",
+        // Norm overflows
+        "0x1.fffffffffffffp0, 0, 0x1.fffffffffffffp0, 0, 1023",
+        "-1, 1, 1, -1, 1023",
+        "-0x1.8p0, 0x1.4p0, 1, 0x1.cp0, 1023",
+    })
+    void testNormalizeExtremeNorm(double w, double x, double y, double z, int exp) {
+        final double norm = Math.sqrt(w * w + x * x + y * y + z * z);
+        final Quaternion expected = Quaternion.of(w / norm, x / norm, y / norm, z / norm);
+
+        final Quaternion q = Quaternion.of(Math.scalb(w, exp), Math.scalb(x, exp),
+                                           Math.scalb(y, exp), Math.scalb(z, exp));
+        final Quaternion versor = q.normalize();
+        Assertions.assertEquals(expected, versor);
+        Assertions.assertSame(versor, versor.normalize());
+        Assertions.assertTrue(q.positivePolarForm().equals(w < 0 ? expected.negate() : expected, 0));
+    }
+
     @Test
     final void testNormalizeFail_zero() {
         final Quaternion q = Quaternion.of(0, 0, 0, 0);
-        Assertions.assertThrows(IllegalStateException.class,
-                q::normalize
-        );
-    }
-
-    @Test
-    final void testNormalizeFail_nearZero() {
-        // Norm is finite and non-zero but below the smallest normal number
-        final Quaternion q = Quaternion.of(0x1.0p-1024, 0, 0x1.0p-1024, 0);
-        Assertions.assertEquals(0x1.6a09e667f3bcdp-1024, q.norm());
-        Assertions.assertThrows(IllegalStateException.class,
-                q::normalize
-        );
-    }
-
-    @Test
-    final void testNormalizeFail_normOverflow() {
-        // Components are finite but the norm is not representable
-        final Quaternion q = Quaternion.of(Double.MAX_VALUE, 0, Double.MAX_VALUE, 0);
         Assertions.assertThrows(IllegalStateException.class,
                 q::normalize
         );
