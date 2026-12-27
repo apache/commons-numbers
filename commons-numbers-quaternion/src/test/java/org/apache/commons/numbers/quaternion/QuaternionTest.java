@@ -20,6 +20,9 @@ import java.util.Random;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class QuaternionTest {
     /** Epsilon for double comparison. */
@@ -269,6 +272,53 @@ class QuaternionTest {
         Assertions.assertEquals(Math.sqrt(normSquareRef), norm);
     }
 
+    /**
+     * The square of the norm overflows, underflows or is sub-normal for these scales.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {1020, 600, 511, -511, -512, -536, -540, -600, -1022})
+    void testNormExtremeScale(int exp) {
+        final double scale = Math.scalb(1.0, exp);
+        final Quaternion q = Quaternion.of(2 * scale, scale, -4 * scale, 3 * scale);
+        Assertions.assertEquals(Math.sqrt(30) * scale, q.norm());
+
+        // Norm before scaling: 5 = sqrt(2^2 + 1^2 + (-4)^2 + (-2)^2)
+        for (final int sign : new int[] {-1, 1}) {
+            final double s = sign * scale;
+            final Quaternion versor = Quaternion.of(2 * s, s, -4 * s, -2 * s).normalize();
+            Assertions.assertEquals(Quaternion.of(sign * 2.0 / 5.0,
+                                                  sign * 1.0 / 5.0,
+                                                  sign * -4.0 / 5.0,
+                                                  sign * -2.0 / 5.0), versor);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // Mixed magnitudes
+        "0x1.8p601, 0x1.0p602, 1, 1e-200, 0x1.4p602",
+        "1e-320, 0x1.8p-601, 0, -0x1.0p-600, 0x1.4p-600",
+        "0, 1e-200, 1e200, 0, 1e200",
+        "1e-300, 0, 2, 0, 2",
+        // Square of the norm is sub-normal
+        "1e-160, 1e-160, 0, 0, 1.4142135623730951e-160",
+        // Sub-normal
+        "4.9e-324, 0, 0, 0, 4.9e-324",
+        "4.9e-324, -4.9e-324, 4.9e-324, 4.9e-324, 9.9e-324",
+        // Limit of the finite range
+        "0, 1.7976931348623157e308, 0, 0, 1.7976931348623157e308",
+        "1.7976931348623157e308, 1.7976931348623157e308, 0, 0, Infinity",
+        // Non-finite
+        "0, -Infinity, 0, 1, Infinity",
+        "1e200, 0, Infinity, -Infinity, Infinity",
+        "NaN, 0, 0, 1, NaN",
+        "1e200, NaN, 0, 1e200, NaN",
+        "Infinity, 0, NaN, 0, NaN",
+    })
+    void testNormSpecialCases(double w, double x, double y, double z, double expected) {
+        Assertions.assertEquals(expected, Quaternion.of(w, x, y, z).norm());
+    }
+
     @Test
     final void testNormalize() {
 
@@ -289,6 +339,25 @@ class QuaternionTest {
     @Test
     final void testNormalizeFail_zero() {
         final Quaternion q = Quaternion.of(0, 0, 0, 0);
+        Assertions.assertThrows(IllegalStateException.class,
+                q::normalize
+        );
+    }
+
+    @Test
+    final void testNormalizeFail_nearZero() {
+        // Norm is finite and non-zero but below the smallest normal number
+        final Quaternion q = Quaternion.of(0x1.0p-1024, 0, 0x1.0p-1024, 0);
+        Assertions.assertEquals(0x1.6a09e667f3bcdp-1024, q.norm());
+        Assertions.assertThrows(IllegalStateException.class,
+                q::normalize
+        );
+    }
+
+    @Test
+    final void testNormalizeFail_normOverflow() {
+        // Components are finite but the norm is not representable
+        final Quaternion q = Quaternion.of(Double.MAX_VALUE, 0, Double.MAX_VALUE, 0);
         Assertions.assertThrows(IllegalStateException.class,
                 q::normalize
         );

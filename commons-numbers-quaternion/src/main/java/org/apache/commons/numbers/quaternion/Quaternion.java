@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.function.ToDoubleFunction;
 import java.util.function.BiPredicate;
 import java.io.Serializable;
+import org.apache.commons.numbers.core.Norm;
 import org.apache.commons.numbers.core.Precision;
 
 /**
@@ -111,8 +112,15 @@ public final class Quaternion implements Serializable {
                 q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z;
 
             /** {@link Quaternion#norm()}. */
-            private static final ToDoubleFunction<Quaternion> NORM = q ->
-                Math.sqrt(NORMSQ.applyAsDouble(q));
+            private static final ToDoubleFunction<Quaternion> NORM = q -> {
+                final double normSq = NORMSQ.applyAsDouble(q);
+                if (normSq < Precision.SAFE_MIN ||
+                    !Double.isFinite(normSq)) {
+                    // The sum of squares is not accurate: use a scaled computation.
+                    return Norm.L2.of(new double[] {q.w, q.x, q.y, q.z});
+                }
+                return Math.sqrt(normSq);
+            };
 
             /** {@link Quaternion#isUnit(double)}. */
             private static final BiPredicate<Quaternion, Double> IS_UNIT = (q, eps) ->
@@ -374,6 +382,8 @@ public final class Quaternion implements Serializable {
 
     /**
      * Computes the norm of the quaternion.
+     * The computation avoids intermediate overflow and underflow of the
+     * {@link #normSq() square of the norm}.
      *
      * @return the norm.
      */
