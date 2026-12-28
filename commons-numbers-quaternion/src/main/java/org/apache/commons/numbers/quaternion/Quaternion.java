@@ -572,13 +572,13 @@ public final class Quaternion implements Serializable {
      * must be non-zero.
      *
      * <p>The computation avoids intermediate overflow and underflow of the
-     * {@link #normSq() square of the norm}. If a component of the inverse is too large
-     * to be represented then it is infinite; this can only occur when the
+     * {@link #normSq() square of the norm}. The inverse does not exist if one of its
+     * components is too large to be represented; this can only occur when the
      * {@link #norm() norm} is 2<sup>-1024</sup> or less.
      *
      * @return the inverse.
-     * @throws IllegalStateException if the norm of the quaternion is zero, or if any
-     *      component is NaN or infinite.
+     * @throws IllegalStateException if the norm of the quaternion is zero, if any
+     *      component is NaN or infinite, or if a component of the inverse overflows.
      */
     public Quaternion inverse() {
         switch (type) {
@@ -608,7 +608,7 @@ public final class Quaternion implements Serializable {
      * @param scale Scale factor (a power of 2).
      * @return the inverse.
      * @throws IllegalStateException if the square of the scaled norm is zero, infinite
-     *      or NaN.
+     *      or NaN, or if a component of the inverse overflows.
      */
     private Quaternion scaledInverse(double scale) {
         final Quaternion q = multiply(scale);
@@ -619,10 +619,17 @@ public final class Quaternion implements Serializable {
         }
 
         // Divide before the final scaling: only the result may overflow or underflow.
-        return of(q.w / squareNorm * scale,
-                  -q.x / squareNorm * scale,
-                  -q.y / squareNorm * scale,
-                  -q.z / squareNorm * scale);
+        final double a = q.w / squareNorm * scale;
+        final double b = -q.x / squareNorm * scale;
+        final double c = -q.y / squareNorm * scale;
+        final double d = -q.z / squareNorm * scale;
+        if (Double.isInfinite(a) ||
+            Double.isInfinite(b) ||
+            Double.isInfinite(c) ||
+            Double.isInfinite(d)) {
+            throw new IllegalStateException(ILLEGAL_NORM_MSG + norm());
+        }
+        return of(a, b, c, d);
     }
 
     /**

@@ -717,7 +717,7 @@ class QuaternionTest {
         "0, 0x1.0p-1024, 4.9e-324, 0",
         // Smallest value where the inverse is finite
         "0, 0x1.0000000000004p-1024, 0, 0",
-        // Not all components are infinite
+        // Not all components of the inverse overflow
         "0x1.0p-1030, 0, -4.9e-324, 0",
         // Components are sub-normal, inverse is finite
         "0x1.0p-1024, 0x1.0p-1024, 0, 0",
@@ -734,7 +734,8 @@ class QuaternionTest {
     }
 
     /**
-     * Asserts the inverse using an extended precision reference.
+     * Asserts the inverse using an extended precision reference. If the inverse can be
+     * represented then the product with the original must be one.
      */
     private static void assertInverse(double w, double x, double y, double z) {
         final BigDecimal normSq = exactNormSq(w, x, y, z);
@@ -742,15 +743,17 @@ class QuaternionTest {
             .map(a -> new BigDecimal(a).divide(normSq, MathContext.DECIMAL128).doubleValue())
             .toArray();
         final Quaternion q = Quaternion.of(w, x, y, z);
+        if (Arrays.stream(expected).anyMatch(Double::isInfinite)) {
+            Assertions.assertThrows(IllegalStateException.class, q::inverse, q::toString);
+            return;
+        }
         final Quaternion inverse = q.inverse();
         final double[] actual = {inverse.getW(), inverse.getX(), inverse.getY(), inverse.getZ()};
         for (int i = 0; i < expected.length; i++) {
-            if (Double.isInfinite(expected[i])) {
-                Assertions.assertEquals(expected[i], actual[i], q::toString);
-            } else {
-                Assertions.assertEquals(expected[i], actual[i], 3 * Math.ulp(expected[i]), q::toString);
-            }
+            Assertions.assertEquals(expected[i], actual[i], 3 * Math.ulp(expected[i]), q::toString);
         }
+        Assertions.assertTrue(q.multiply(inverse).equals(Quaternion.ONE, 0x1.0p-50), q::toString);
+        Assertions.assertTrue(inverse.multiply(q).equals(Quaternion.ONE, 0x1.0p-50), q::toString);
     }
 
     @ParameterizedTest
