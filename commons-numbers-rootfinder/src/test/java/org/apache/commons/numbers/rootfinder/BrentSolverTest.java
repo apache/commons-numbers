@@ -277,6 +277,14 @@ class BrentSolverTest {
         ex = Assertions.assertThrows(SolverException.class,
             () -> solver.findRoot(func, 0.0, -7.0, 0.6));
         Assertions.assertNotEquals(-1, ex.getMessage().indexOf("out of range"));
+
+        ex = Assertions.assertThrows(SolverException.class,
+            () -> solver.findRoot(x -> 0.0, 0.0, Double.NaN, 1.0));
+        Assertions.assertNotEquals(-1, ex.getMessage().indexOf("out of range"));
+
+        ex = Assertions.assertThrows(SolverException.class,
+            () -> solver.findRoot(x -> x >= 0.5 ? 1.0 : -1.0, 0.0, Double.NaN, 1.0));
+        Assertions.assertNotEquals(-1, ex.getMessage().indexOf("out of range"));
     }
 
     @Test

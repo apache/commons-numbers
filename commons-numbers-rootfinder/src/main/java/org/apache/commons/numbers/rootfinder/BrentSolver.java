@@ -135,8 +135,7 @@ public class BrentSolver {
         if (min > max) {
             throw new SolverException(SolverException.TOO_LARGE, min, max);
         }
-        if (initial < min ||
-            initial > max) {
+        if (!(initial >= min && initial <= max)) {
             throw new SolverException(SolverException.OUT_OF_RANGE, initial, min, max);
         }
 
