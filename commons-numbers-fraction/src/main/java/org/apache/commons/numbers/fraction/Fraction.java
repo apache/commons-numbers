@@ -437,6 +437,8 @@ public final class Fraction
      * {@link #toString() Fraction.toString()}.
      * The format expects an integer optionally followed by a {@code '/'} character and
      * and second integer. Leading and trailing spaces are allowed around each numeric part.
+     * Thousands-separator commas are allowed within a numeric part only in
+     * proper digit groups, for example {@code "1,000 / 2,000"}.
      * Each numeric part is parsed using {@link Integer#parseInt(String)}. The parts
      * are interpreted as the numerator and optional denominator of the fraction. If absent
      * the denominator is assumed to be "1".
@@ -462,16 +464,42 @@ public final class Fraction
      * @see #toString()
      */
     public static Fraction parse(String s) {
-        final String stripped = s.replace(",", "");
-        final int slashLoc = stripped.indexOf('/');
+        final int slashLoc = s.indexOf('/');
         // if no slash, parse as single number
         if (slashLoc == -1) {
-            return of(Integer.parseInt(stripped.trim()));
+            return of(Integer.parseInt(removeGroupingCommas(s.trim())));
         }
-        final int num = Integer.parseInt(stripped.substring(0, slashLoc).trim());
-        final int denom = Integer.parseInt(stripped.substring(slashLoc + 1).trim());
+        final int num = Integer.parseInt(removeGroupingCommas(s.substring(0, slashLoc).trim()));
+        final int denom = Integer.parseInt(removeGroupingCommas(s.substring(slashLoc + 1).trim()));
         return of(num, denom);
     }
+
+    /**
+     * Removes thousands-separator commas from a numeric part, validating that
+     * they form proper digit groups (a first group of one to three digits
+     * followed by groups of exactly three digits). A part without commas is
+     * returned unchanged for the numeric parser to validate.
+     *
+     * @param part Trimmed numeric part.
+     * @return the part without grouping commas.
+     * @throws NumberFormatException if a comma is not a thousands separator.
+     */
+    private static String removeGroupingCommas(final String part) {
+        if (part.indexOf(',') == -1) {
+            return part;
+        }
+        final int start = part.startsWith("+") || part.startsWith("-") ? 1 : 0;
+        final String[] groups = part.substring(start).split(",", -1);
+        for (int i = 0; i < groups.length; i++) {
+            final String group = groups[i];
+            final boolean lengthOk = i == 0 ? group.length() >= 1 && group.length() <= 3 : group.length() == 3;
+            if (!lengthOk || !group.chars().allMatch(c -> Character.digit(c, 10) != -1)) {
+                throw new NumberFormatException("Invalid grouping comma in: " + part);
+            }
+        }
+        return part.replace(",", "");
+    }
+
 
     @Override
     public Fraction zero() {
