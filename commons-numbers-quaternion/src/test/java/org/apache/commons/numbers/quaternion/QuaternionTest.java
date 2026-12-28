@@ -16,6 +16,9 @@
  */
 package org.apache.commons.numbers.quaternion;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.util.Arrays;
 import java.util.Random;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Assertions;
@@ -317,6 +320,32 @@ class QuaternionTest {
     })
     void testNormSpecialCases(double w, double x, double y, double z, double expected) {
         Assertions.assertEquals(expected, Quaternion.of(w, x, y, z).norm());
+    }
+
+    /**
+     * The squares of the components are sub-normal but their sum is a normal number.
+     * The expected norm was computed with extended precision.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "0x1.07a3d477d6619p-512, 0x1.03154b6be6404p-512, 0x1.0eaf1c19a5804p-512, 0x1.03f7d4d180c4dp-512, 0x1.076229f47fff1p-511",
+        "0x1.069a4162e4d4p-512, 0x1.0b3de1e24d30cp-512, 0x1.16eb2fd8adf65p-512, 0x1.16fd595d0830ap-512, 0x1.100899b698198p-511",
+        "0x1.0b1c13132f812p-512, 0x1.0221d5e085899p-512, 0x1.0fff1dcdd8791p-512, 0x1.0e1bb2c7c7cep-512, 0x1.0ae3c068cf7edp-511",
+        "0x1.185771ce443aap-512, 0x1.1560e864ad249p-512, 0x1.052bf97dad607p-512, 0x1.16132d463ebb8p-512, 0x1.125901f2a5d28p-511",
+    })
+    void testNormSubNormalSquares(double w, double x, double y, double z, double expected) {
+        Assertions.assertTrue(Quaternion.of(w, x, y, z).normSq() >= Double.MIN_NORMAL);
+        Assertions.assertEquals(expected, Quaternion.of(w, x, y, z).norm());
+    }
+
+    /**
+     * Computes the exact sum of the squares.
+     */
+    private static BigDecimal exactNormSq(double... v) {
+        return Arrays.stream(v)
+                     .mapToObj(BigDecimal::new)
+                     .map(a -> a.multiply(a))
+                     .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     @Test
@@ -654,6 +683,89 @@ class QuaternionTest {
         Assertions.assertThrows(IllegalStateException.class,
                 q::inverse
         );
+    }
+
+    /**
+     * The square of the norm overflows or underflows, or is close to a limit for scaling.
+     * The reference is computed with extended precision.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {-1072, -1050, -1024, -1022, -1000, -600, -540, -537, -513, -512, -511, -510,
+        -453, -452, -451, -450, -449, 509, 510, 511, 512, 600, 1000, 1020, 1021, 1022, 1023})
+    void testInverseExtremeScale(int exp) {
+        final double[][] values = {
+            {1, 0, 0, 0},
+            {0, 0, -1, 0},
+            {1, -1, 1, 1},
+            {1.5, 0.75, -1.25, 1},
+            {-0x1.123456789abcdp0, 0x1.23456789abcdep-1, 0x1.fffffffffffffp0, 0x1.456789abcdef1p-3},
+            {0x1.fffffffffffffp0, 0x1.fffffffffffffp0, -0x1.fffffffffffffp0, 0x1.fffffffffffffp0},
+            {1, 0x1.23456789abcdep-60, -0x1.3456789abcdefp-300, 0x1.456789abcdef1p-560},
+        };
+        for (final double[] v : values) {
+            final double[] a = Arrays.stream(v).map(c -> Math.scalb(c, exp)).toArray();
+            assertInverse(a[0], a[1], a[2], a[3]);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // Inverse overflows
+        "4.9e-324, 0, 0, 0",
+        "4.9e-324, -4.9e-324, 4.9e-324, 4.9e-324",
+        "0, 0x1.0p-1024, 0, 0",
+        "0, 0x1.0p-1024, 4.9e-324, 0",
+        // Smallest value where the inverse is finite
+        "0, 0x1.0000000000004p-1024, 0, 0",
+        // Not all components are infinite
+        "0x1.0p-1030, 0, -4.9e-324, 0",
+        // Components are sub-normal, inverse is finite
+        "0x1.0p-1024, 0x1.0p-1024, 0, 0",
+        // Inverse is sub-normal
+        "0, 0, 1.7976931348623157e308, 0",
+        "1.7976931348623157e308, 1.7976931348623157e308, -1.7976931348623157e308, 1.7976931348623157e308",
+        // Mixed magnitudes
+        "1e200, 1e-200, 1, 1e100",
+        "1e-200, 1e-320, 0, 1e-250",
+        "1e160, 1e-300, 1e-5, 4.9e-324",
+    })
+    void testInverseSpecialCases(double w, double x, double y, double z) {
+        assertInverse(w, x, y, z);
+    }
+
+    /**
+     * Asserts the inverse using an extended precision reference.
+     */
+    private static void assertInverse(double w, double x, double y, double z) {
+        final BigDecimal normSq = exactNormSq(w, x, y, z);
+        final double[] expected = Arrays.stream(new double[] {w, -x, -y, -z})
+            .map(a -> new BigDecimal(a).divide(normSq, MathContext.DECIMAL128).doubleValue())
+            .toArray();
+        final Quaternion q = Quaternion.of(w, x, y, z);
+        final Quaternion inverse = q.inverse();
+        final double[] actual = {inverse.getW(), inverse.getX(), inverse.getY(), inverse.getZ()};
+        for (int i = 0; i < expected.length; i++) {
+            if (Double.isInfinite(expected[i])) {
+                Assertions.assertEquals(expected[i], actual[i], q::toString);
+            } else {
+                Assertions.assertEquals(expected[i], actual[i], 3 * Math.ulp(expected[i]), q::toString);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1e200, NaN, 1e200, 0",
+        "1e-200, 0, 0, NaN",
+        "1e200, 0, 1e200, Infinity",
+        "-Infinity, 1e-200, 0, 0",
+        "Infinity, 0, NaN, 0",
+        "-0.0, 0, -0.0, 0",
+    })
+    void testInverseNormalizeFail(double w, double x, double y, double z) {
+        final Quaternion q = Quaternion.of(w, x, y, z);
+        Assertions.assertThrows(IllegalStateException.class, q::inverse);
+        Assertions.assertThrows(IllegalStateException.class, q::normalize);
     }
 
     @Test
