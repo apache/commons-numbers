@@ -56,6 +56,14 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="jahandadirfan">
+        "Quaternion": Use scaling to compute the norm, the normalized form, and the
+        multiplicative inverse when the sum-of-squares overflows, or is very small.
+        Extends the supported range for the norm(), normalize() and inverse() methods.
+        If the inverse overflows to infinite component parts and an exception is
+        raised for an unrepresentable result, matching the previous behaviour when
+        the range was not supported.
+      </action>
       <action dev="aherbert" type="fix" due-to="w15115">
         "BrentSolver": Reject NaN initial guess in findRoot.
       </action>
