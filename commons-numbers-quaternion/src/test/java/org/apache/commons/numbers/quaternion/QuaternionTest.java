@@ -739,6 +739,14 @@ class QuaternionTest {
      */
     private static void assertInverse(double w, double x, double y, double z) {
         final BigDecimal normSq = exactNormSq(w, x, y, z);
+        // Rotate arguments to ensure code coverage in over/underflow detection
+        assertInverse(w, x, y, z, normSq);
+        assertInverse(x, y, z, w, normSq);
+        assertInverse(y, z, w, x, normSq);
+        assertInverse(z, w, x, y, normSq);
+    }
+
+    private static void assertInverse(double w, double x, double y, double z, BigDecimal normSq) {
         final double[] expected = Arrays.stream(new double[] {w, -x, -y, -z})
             .map(a -> new BigDecimal(a).divide(normSq, MathContext.DECIMAL128).doubleValue())
             .toArray();
