@@ -16,10 +16,16 @@
  */
 package org.apache.commons.numbers.quaternion;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.util.Arrays;
 import java.util.Random;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class QuaternionTest {
     /** Epsilon for double comparison. */
@@ -269,6 +275,79 @@ class QuaternionTest {
         Assertions.assertEquals(Math.sqrt(normSquareRef), norm);
     }
 
+    /**
+     * The square of the norm overflows, underflows or is sub-normal for these scales.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {1020, 600, 511, -511, -512, -536, -540, -600, -1022})
+    void testNormExtremeScale(int exp) {
+        final double scale = Math.scalb(1.0, exp);
+        final Quaternion q = Quaternion.of(2 * scale, scale, -4 * scale, 3 * scale);
+        Assertions.assertEquals(Math.sqrt(30) * scale, q.norm());
+
+        // Norm before scaling: 5 = sqrt(2^2 + 1^2 + (-4)^2 + (-2)^2)
+        for (final int sign : new int[] {-1, 1}) {
+            final double s = sign * scale;
+            final Quaternion versor = Quaternion.of(2 * s, s, -4 * s, -2 * s).normalize();
+            Assertions.assertEquals(Quaternion.of(sign * 2.0 / 5.0,
+                                                  sign * 1.0 / 5.0,
+                                                  sign * -4.0 / 5.0,
+                                                  sign * -2.0 / 5.0), versor);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // Mixed magnitudes
+        "0x1.8p601, 0x1.0p602, 1, 1e-200, 0x1.4p602",
+        "1e-320, 0x1.8p-601, 0, -0x1.0p-600, 0x1.4p-600",
+        "0, 1e-200, 1e200, 0, 1e200",
+        "1e-300, 0, 2, 0, 2",
+        // Square of the norm is sub-normal
+        "1e-160, 1e-160, 0, 0, 1.4142135623730951e-160",
+        // Sub-normal
+        "4.9e-324, 0, 0, 0, 4.9e-324",
+        "4.9e-324, -4.9e-324, 4.9e-324, 4.9e-324, 9.9e-324",
+        // Limit of the finite range
+        "0, 1.7976931348623157e308, 0, 0, 1.7976931348623157e308",
+        "1.7976931348623157e308, 1.7976931348623157e308, 0, 0, Infinity",
+        // Non-finite
+        "0, -Infinity, 0, 1, Infinity",
+        "1e200, 0, Infinity, -Infinity, Infinity",
+        "NaN, 0, 0, 1, NaN",
+        "1e200, NaN, 0, 1e200, NaN",
+        "Infinity, 0, NaN, 0, NaN",
+    })
+    void testNormSpecialCases(double w, double x, double y, double z, double expected) {
+        Assertions.assertEquals(expected, Quaternion.of(w, x, y, z).norm());
+    }
+
+    /**
+     * The squares of the components are sub-normal but their sum is a normal number.
+     * The expected norm was computed with extended precision.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "0x1.07a3d477d6619p-512, 0x1.03154b6be6404p-512, 0x1.0eaf1c19a5804p-512, 0x1.03f7d4d180c4dp-512, 0x1.076229f47fff1p-511",
+        "0x1.069a4162e4d4p-512, 0x1.0b3de1e24d30cp-512, 0x1.16eb2fd8adf65p-512, 0x1.16fd595d0830ap-512, 0x1.100899b698198p-511",
+        "0x1.0b1c13132f812p-512, 0x1.0221d5e085899p-512, 0x1.0fff1dcdd8791p-512, 0x1.0e1bb2c7c7cep-512, 0x1.0ae3c068cf7edp-511",
+        "0x1.185771ce443aap-512, 0x1.1560e864ad249p-512, 0x1.052bf97dad607p-512, 0x1.16132d463ebb8p-512, 0x1.125901f2a5d28p-511",
+    })
+    void testNormSubNormalSquares(double w, double x, double y, double z, double expected) {
+        Assertions.assertTrue(Quaternion.of(w, x, y, z).normSq() >= Double.MIN_NORMAL);
+        Assertions.assertEquals(expected, Quaternion.of(w, x, y, z).norm());
+    }
+
+    /**
+     * Computes the exact sum of the squares.
+     */
+    private static BigDecimal exactNormSq(double... v) {
+        return Arrays.stream(v)
+                     .mapToObj(BigDecimal::new)
+                     .map(a -> a.multiply(a))
+                     .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     @Test
     final void testNormalize() {
 
@@ -284,6 +363,38 @@ class QuaternionTest {
         Assertions.assertEquals(1, versor.norm());
 
         Assertions.assertSame(versor.normalize(), versor);
+    }
+
+    /**
+     * The norm of the quaternion scaled by 2^exp is sub-normal, or it overflows although
+     * the components are finite.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        // Norm is sub-normal
+        "1, 0, 0, 0, -1074",
+        "0, 0, -1, 0, -1074",
+        "1, 1, 0, 0, -1074",
+        "-1, 1, -1, 1, -1074",
+        "3, 0, 0, -4, -1074",
+        "1, 0, 1, 0, -1024",
+        // Components are sub-normal, norm is normal
+        "3, 0, 4, 0, -1024",
+        // Norm overflows
+        "0x1.fffffffffffffp0, 0, 0x1.fffffffffffffp0, 0, 1023",
+        "-1, 1, 1, -1, 1023",
+        "-0x1.8p0, 0x1.4p0, 1, 0x1.cp0, 1023",
+    })
+    void testNormalizeExtremeNorm(double w, double x, double y, double z, int exp) {
+        final double norm = Math.sqrt(w * w + x * x + y * y + z * z);
+        final Quaternion expected = Quaternion.of(w / norm, x / norm, y / norm, z / norm);
+
+        final Quaternion q = Quaternion.of(Math.scalb(w, exp), Math.scalb(x, exp),
+                                           Math.scalb(y, exp), Math.scalb(z, exp));
+        final Quaternion versor = q.normalize();
+        Assertions.assertEquals(expected, versor);
+        Assertions.assertSame(versor, versor.normalize());
+        Assertions.assertTrue(q.positivePolarForm().equals(w < 0 ? expected.negate() : expected, 0));
     }
 
     @Test
@@ -572,6 +683,100 @@ class QuaternionTest {
         Assertions.assertThrows(IllegalStateException.class,
                 q::inverse
         );
+    }
+
+    /**
+     * The square of the norm overflows or underflows, or is close to a limit for scaling.
+     * The reference is computed with extended precision.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {-1072, -1050, -1024, -1022, -1000, -600, -540, -537, -513, -512, -511, -510,
+        -453, -452, -451, -450, -449, 509, 510, 511, 512, 600, 1000, 1020, 1021, 1022, 1023})
+    void testInverseExtremeScale(int exp) {
+        final double[][] values = {
+            {1, 0, 0, 0},
+            {0, 0, -1, 0},
+            {1, -1, 1, 1},
+            {1.5, 0.75, -1.25, 1},
+            {-0x1.123456789abcdp0, 0x1.23456789abcdep-1, 0x1.fffffffffffffp0, 0x1.456789abcdef1p-3},
+            {0x1.fffffffffffffp0, 0x1.fffffffffffffp0, -0x1.fffffffffffffp0, 0x1.fffffffffffffp0},
+            {1, 0x1.23456789abcdep-60, -0x1.3456789abcdefp-300, 0x1.456789abcdef1p-560},
+        };
+        for (final double[] v : values) {
+            final double[] a = Arrays.stream(v).map(c -> Math.scalb(c, exp)).toArray();
+            assertInverse(a[0], a[1], a[2], a[3]);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // Inverse overflows
+        "4.9e-324, 0, 0, 0",
+        "4.9e-324, -4.9e-324, 4.9e-324, 4.9e-324",
+        "0, 0x1.0p-1024, 0, 0",
+        "0, 0x1.0p-1024, 4.9e-324, 0",
+        // Smallest value where the inverse is finite
+        "0, 0x1.0000000000004p-1024, 0, 0",
+        // Not all components of the inverse overflow
+        "0x1.0p-1030, 0, -4.9e-324, 0",
+        // Components are sub-normal, inverse is finite
+        "0x1.0p-1024, 0x1.0p-1024, 0, 0",
+        // Inverse is sub-normal
+        "0, 0, 1.7976931348623157e308, 0",
+        "1.7976931348623157e308, 1.7976931348623157e308, -1.7976931348623157e308, 1.7976931348623157e308",
+        // Mixed magnitudes
+        "1e200, 1e-200, 1, 1e100",
+        "1e-200, 1e-320, 0, 1e-250",
+        "1e160, 1e-300, 1e-5, 4.9e-324",
+    })
+    void testInverseSpecialCases(double w, double x, double y, double z) {
+        assertInverse(w, x, y, z);
+    }
+
+    /**
+     * Asserts the inverse using an extended precision reference. If the inverse can be
+     * represented then the product with the original must be one.
+     */
+    private static void assertInverse(double w, double x, double y, double z) {
+        final BigDecimal normSq = exactNormSq(w, x, y, z);
+        // Rotate arguments to ensure code coverage in over/underflow detection
+        assertInverse(w, x, y, z, normSq);
+        assertInverse(x, y, z, w, normSq);
+        assertInverse(y, z, w, x, normSq);
+        assertInverse(z, w, x, y, normSq);
+    }
+
+    private static void assertInverse(double w, double x, double y, double z, BigDecimal normSq) {
+        final double[] expected = Arrays.stream(new double[] {w, -x, -y, -z})
+            .map(a -> new BigDecimal(a).divide(normSq, MathContext.DECIMAL128).doubleValue())
+            .toArray();
+        final Quaternion q = Quaternion.of(w, x, y, z);
+        if (Arrays.stream(expected).anyMatch(Double::isInfinite)) {
+            Assertions.assertThrows(IllegalStateException.class, q::inverse, q::toString);
+            return;
+        }
+        final Quaternion inverse = q.inverse();
+        final double[] actual = {inverse.getW(), inverse.getX(), inverse.getY(), inverse.getZ()};
+        for (int i = 0; i < expected.length; i++) {
+            Assertions.assertEquals(expected[i], actual[i], 3 * Math.ulp(expected[i]), q::toString);
+        }
+        Assertions.assertTrue(q.multiply(inverse).equals(Quaternion.ONE, 0x1.0p-50), q::toString);
+        Assertions.assertTrue(inverse.multiply(q).equals(Quaternion.ONE, 0x1.0p-50), q::toString);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1e200, NaN, 1e200, 0",
+        "1e-200, 0, 0, NaN",
+        "1e200, 0, 1e200, Infinity",
+        "-Infinity, 1e-200, 0, 0",
+        "Infinity, 0, NaN, 0",
+        "-0.0, 0, -0.0, 0",
+    })
+    void testInverseNormalizeFail(double w, double x, double y, double z) {
+        final Quaternion q = Quaternion.of(w, x, y, z);
+        Assertions.assertThrows(IllegalStateException.class, q::inverse);
+        Assertions.assertThrows(IllegalStateException.class, q::normalize);
     }
 
     @Test

@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.function.ToDoubleFunction;
 import java.util.function.BiPredicate;
 import java.io.Serializable;
+import org.apache.commons.numbers.core.Norm;
 import org.apache.commons.numbers.core.Precision;
 
 /**
@@ -69,6 +70,19 @@ public final class Quaternion implements Serializable {
     /** The number of parts when parsing a text representation of the quaternion. */
     private static final int NUMBER_OF_PARTS = 4;
 
+    /** Lower limit for using the square of the norm without scaling. This is far above
+     * the smallest normal number (2^-1022) so that the bits lost in the sub-normal
+     * square of any component are not significant in the sum. */
+    private static final double MIN_NORM_SQ = 0x1.0p-900;
+    /** Scale factor (a power of 2) for small components. If the square of the norm is
+     * below {@link #MIN_NORM_SQ} the scaling is exact, and the square of the scaled norm
+     * is in [2^-748, 2^500], or is zero. */
+    private static final double SCALE_UP = 0x1.0p700;
+    /** Scale factor (a power of 2) for large components. If the square of the norm
+     * overflows, and the components are finite, the square of the scaled norm is in
+     * [2^-377, 2^650]. */
+    private static final double SCALE_DOWN = 0x1.0p-700;
+
     /** For enabling specialized method implementations. */
     private final Type type;
     /** First component (scalar part). */
@@ -111,8 +125,15 @@ public final class Quaternion implements Serializable {
                 q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z;
 
             /** {@link Quaternion#norm()}. */
-            private static final ToDoubleFunction<Quaternion> NORM = q ->
-                Math.sqrt(NORMSQ.applyAsDouble(q));
+            private static final ToDoubleFunction<Quaternion> NORM = q -> {
+                final double normSq = NORMSQ.applyAsDouble(q);
+                if (normSq < MIN_NORM_SQ ||
+                    !Double.isFinite(normSq)) {
+                    // The sum of squares is not accurate: use a scaled computation.
+                    return Norm.L2.of(new double[] {q.w, q.x, q.y, q.z});
+                }
+                return Math.sqrt(normSq);
+            };
 
             /** {@link Quaternion#isUnit(double)}. */
             private static final BiPredicate<Quaternion, Double> IS_UNIT = (q, eps) ->
@@ -374,6 +395,8 @@ public final class Quaternion implements Serializable {
 
     /**
      * Computes the norm of the quaternion.
+     * The computation avoids intermediate overflow and underflow of the
+     * {@link #normSq() square of the norm}.
      *
      * @return the norm.
      */
@@ -392,11 +415,12 @@ public final class Quaternion implements Serializable {
 
     /**
      * Computes the normalized quaternion (the versor of the instance).
-     * The norm of the quaternion must not be near zero.
+     * The components of the quaternion must be finite, and at least one of them
+     * must be non-zero.
      *
      * @return a normalized quaternion.
-     * @throws IllegalStateException if the norm of the quaternion is NaN, infinite,
-     *      or near zero.
+     * @throws IllegalStateException if the norm of the quaternion is zero, or if any
+     *      component is NaN or infinite.
      */
     public Quaternion normalize() {
         switch (type) {
@@ -404,14 +428,26 @@ public final class Quaternion implements Serializable {
         case POSITIVE_POLAR_FORM:
             return this;
         case DEFAULT:
-            final double norm = norm();
+            Quaternion q = this;
+            double norm = norm();
 
-            if (norm < Precision.SAFE_MIN ||
-                !Double.isFinite(norm)) {
-                throw new IllegalStateException(ILLEGAL_NORM_MSG + norm);
+            // A sub-normal norm has a reduced precision, and the norm of finite
+            // components may overflow: scale the components.
+            if (norm < Precision.SAFE_MIN) {
+                if (norm == 0) {
+                    throw new IllegalStateException(ILLEGAL_NORM_MSG + norm);
+                }
+                q = multiply(SCALE_UP);
+                norm = q.norm();
+            } else if (!Double.isFinite(norm)) {
+                q = multiply(SCALE_DOWN);
+                norm = q.norm();
+                if (!Double.isFinite(norm)) {
+                    throw new IllegalStateException(ILLEGAL_NORM_MSG + norm);
+                }
             }
 
-            final Quaternion unit = divide(norm);
+            final Quaternion unit = q.divide(norm);
 
             return w >= 0 ?
                 new Quaternion(Type.POSITIVE_POLAR_FORM, unit) :
@@ -532,11 +568,17 @@ public final class Quaternion implements Serializable {
 
     /**
      * Returns the inverse of this instance.
-     * The norm of the quaternion must not be zero.
+     * The components of the quaternion must be finite, and at least one of them
+     * must be non-zero.
+     *
+     * <p>The computation avoids intermediate overflow and underflow of the
+     * {@link #normSq() square of the norm}. The inverse does not exist if one of its
+     * components is too large to be represented; this can only occur when the
+     * {@link #norm() norm} is 2<sup>-1024</sup> or less.
      *
      * @return the inverse.
-     * @throws IllegalStateException if the norm (squared) of the quaternion is NaN,
-     *      infinite, or near zero.
+     * @throws IllegalStateException if the norm of the quaternion is zero, if any
+     *      component is NaN or infinite, or if a component of the inverse overflows.
      */
     public Quaternion inverse() {
         switch (type) {
@@ -545,9 +587,10 @@ public final class Quaternion implements Serializable {
             return new Quaternion(type, w, -x, -y, -z);
         case DEFAULT:
             final double squareNorm = normSq();
-            if (squareNorm < Precision.SAFE_MIN ||
-                !Double.isFinite(squareNorm)) {
-                throw new IllegalStateException(ILLEGAL_NORM_MSG + Math.sqrt(squareNorm));
+            if (squareNorm < MIN_NORM_SQ) {
+                return scaledInverse(SCALE_UP);
+            } else if (!Double.isFinite(squareNorm)) {
+                return scaledInverse(SCALE_DOWN);
             }
 
             return of(w / squareNorm,
@@ -557,6 +600,36 @@ public final class Quaternion implements Serializable {
         default:
             throw new IllegalStateException(); // Should never happen.
         }
+    }
+
+    /**
+     * Returns the inverse of this instance, computed as {@code scale * inverse(scale * this)}.
+     *
+     * @param scale Scale factor (a power of 2).
+     * @return the inverse.
+     * @throws IllegalStateException if the square of the scaled norm is zero, infinite
+     *      or NaN, or if a component of the inverse overflows.
+     */
+    private Quaternion scaledInverse(double scale) {
+        final Quaternion q = multiply(scale);
+        final double squareNorm = q.normSq();
+        if (squareNorm == 0 ||
+            !Double.isFinite(squareNorm)) {
+            throw new IllegalStateException(ILLEGAL_NORM_MSG + Math.sqrt(squareNorm));
+        }
+
+        // Divide before the final scaling: only the result may overflow or underflow.
+        final double a = q.w / squareNorm * scale;
+        final double b = -q.x / squareNorm * scale;
+        final double c = -q.y / squareNorm * scale;
+        final double d = -q.z / squareNorm * scale;
+        if (Double.isInfinite(a) ||
+            Double.isInfinite(b) ||
+            Double.isInfinite(c) ||
+            Double.isInfinite(d)) {
+            throw new IllegalStateException(ILLEGAL_NORM_MSG + norm());
+        }
+        return of(a, b, c, d);
     }
 
     /**
