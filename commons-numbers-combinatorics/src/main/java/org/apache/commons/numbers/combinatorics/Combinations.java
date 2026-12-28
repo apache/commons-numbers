@@ -23,8 +23,6 @@ import java.util.NoSuchElementException;
 import java.util.Iterator;
 import java.util.Comparator;
 
-import org.apache.commons.numbers.core.ArithmeticUtils;
-
 /**
  * Utility to create <a href="https://en.wikipedia.org/wiki/Combination">
  * combinations</a> {@code (n, k)} of {@code k} elements in a set of
@@ -336,43 +334,42 @@ public final class Combinations implements Iterable<int[]> {
             if (c2.length != k) {
                 throw new CombinatoricsException(CombinatoricsException.MISMATCH, k, c2.length);
             }
+            if (k == 0) {
+                return 0;
+            }
 
-            // Method "lexNorm" works with ordered arrays.
             final int[] c1s = Arrays.copyOf(c1, k);
             final int[] c2s = Arrays.copyOf(c2, k);
             Arrays.sort(c1s);
             Arrays.sort(c2s);
 
-            final long v1 = lexNorm(c1s);
-            final long v2 = lexNorm(c2s);
+            checkRange(c1s);
+            checkRange(c2s);
 
-            return Long.compare(v1, v2);
+            for (int i = k - 1; i >= 0; i--) {
+                final int cmp = Integer.compare(c1s[i], c2s[i]);
+                if (cmp != 0) {
+                    return cmp;
+                }
+            }
+            return 0;
         }
 
         /**
-         * Computes the value (in base 10) represented by the digit
-         * (interpreted in base {@code n}) in the input array in reverse
-         * order.
-         * For example if {@code c} is {@code {3, 2, 1}}, and {@code n}
-         * is 3, the method will return 18.
+         * Validates that all elements of the sorted array are within {@code [0, n)}.
          *
-         * @param c Input array.
-         * @return the lexicographic norm.
+         * @param c Sorted input array of length {@code k > 0}.
          * @throws IllegalArgumentException if an element of the array is not
-         * within the interval [0, {@code n}).
+         * within the interval {@code [0, n)}.
          */
-        private long lexNorm(int[] c) {
-            long ret = 0;
-            for (int i = 0; i < c.length; i++) {
-                final int digit = c[i];
-                if (digit < 0 ||
-                    digit >= n) {
-                    throw new CombinatoricsException(CombinatoricsException.OUT_OF_RANGE, digit, 0, n - 1);
-                }
-
-                ret += c[i] * ArithmeticUtils.pow((long) n, i);
+        private void checkRange(int[] c) {
+            if (c[0] < 0) {
+                throw new CombinatoricsException(CombinatoricsException.OUT_OF_RANGE, c[0], 0, n - 1);
             }
-            return ret;
+            final int last = c[c.length - 1];
+            if (last >= n) {
+                throw new CombinatoricsException(CombinatoricsException.OUT_OF_RANGE, last, 0, n - 1);
+            }
         }
     }
 }

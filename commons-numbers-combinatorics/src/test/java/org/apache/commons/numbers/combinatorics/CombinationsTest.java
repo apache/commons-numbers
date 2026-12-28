@@ -229,6 +229,27 @@ class CombinationsTest {
     }
 
     @Test
+    void testLexicographicComparatorLargeNK() {
+        // n^k > Long.MAX_VALUE: must not overflow long or throw ArithmeticException
+        final Comparator<int[]> comp10 = Combinations.of(100, 10).comparator();
+        final int[] a10 = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+        final int[] b10 = {0, 1, 2, 3, 4, 5, 6, 7, 8, 10};
+        Assertions.assertEquals(-1, comp10.compare(a10, b10));
+        Assertions.assertEquals(1, comp10.compare(b10, a10));
+        Assertions.assertEquals(0, comp10.compare(a10, a10));
+
+        final Comparator<int[]> comp11 = Combinations.of(100, 11).comparator();
+        final int[] a11 = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+        final int[] b11 = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11};
+        Assertions.assertEquals(-1, comp11.compare(a11, b11));
+        Assertions.assertEquals(1, comp11.compare(b11, a11));
+
+        // Empty combinations (k == 0)
+        final Comparator<int[]> comp0 = Combinations.of(5, 0).comparator();
+        Assertions.assertEquals(0, comp0.compare(new int[0], new int[0]));
+    }
+
+    @Test
     void testBinomialCoefficientNegativeK() {
         Assertions.assertThrows(CombinatoricsException.class,
             () -> Combinations.of(10, -1)
