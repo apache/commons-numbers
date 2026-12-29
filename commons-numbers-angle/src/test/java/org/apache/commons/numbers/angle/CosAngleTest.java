@@ -77,6 +77,25 @@ class CosAngleTest {
         final double[] v3 = {big, -big};
         expected = 0;
         Assertions.assertEquals(expected, CosAngle.value(v1, v3), 1e-15);
+
+        // Both vectors very large or very small (dot product would overflow/underflow without scaling)
+        Assertions.assertEquals(1.0, CosAngle.value(v2, v2), 1e-15);
+        Assertions.assertEquals(0.0, CosAngle.value(v2, v3), 1e-15);
+        Assertions.assertEquals(1.0, CosAngle.value(v1, v1), 1e-15);
+        final double sub = Double.MIN_VALUE * 4;
+        Assertions.assertEquals(1.0, CosAngle.value(new double[] {sub, sub}, new double[] {sub, sub}), 1e-15);
+
+        // Zero and non-finite norms
+        final double[] zero = {0, 0};
+        final double[] unit = {1, 0};
+        final double[] inf = {Double.POSITIVE_INFINITY, 0};
+        final double[] nan = {Double.NaN, 0};
+        Assertions.assertTrue(Double.isNaN(CosAngle.value(zero, unit)));
+        Assertions.assertTrue(Double.isNaN(CosAngle.value(unit, zero)));
+        Assertions.assertTrue(Double.isNaN(CosAngle.value(inf, unit)));
+        Assertions.assertTrue(Double.isNaN(CosAngle.value(unit, inf)));
+        Assertions.assertTrue(Double.isNaN(CosAngle.value(nan, unit)));
+        Assertions.assertTrue(Double.isNaN(CosAngle.value(unit, nan)));
     }
 
     @Test
