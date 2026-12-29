@@ -56,6 +56,10 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="w15115">
+        "CosAngle": Scale vectors by L2 norm exponent to avoid dot-product
+        overflow/underflow.
+      </action>
       <action dev="aherbert" type="fix" due-to="jahandadirfan">
         "Quaternion": Use scaling to compute the norm, the normalized form, and the
         multiplicative inverse when the sum-of-squares overflows, or is very small.
