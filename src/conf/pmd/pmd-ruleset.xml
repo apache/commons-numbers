@@ -106,7 +106,15 @@
   <rule ref="category/java/codestyle.xml/ConfusingTernary">
     <properties>
       <!-- Use the original C++ code logic for identifying the erf domain. -->
-      <property name="violationSuppressXPath" value="./ancestor-or-self::ClassDeclaration[@SimpleName='BoostErf']"/>
+      <property name="violationSuppressXPath"
+        value="./ancestor-or-self::ClassDeclaration[@SimpleName='BoostErf' or @SimpleName='LogExp']"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/design.xml/LogicInversion">
+    <properties>
+      <!-- Negated comparisons are used to identify NaN. -->
+      <property name="violationSuppressXPath"
+        value="./ancestor-or-self::ClassDeclaration[@SimpleName='LogExp']"/>
     </properties>
   </rule>
   <rule ref="category/java/codestyle.xml/PrematureDeclaration">
@@ -130,6 +138,7 @@
         value="./ancestor-or-self::ClassDeclaration[@SimpleName='BoostGamma'
                or @SimpleName='BoostBeta'
                or @SimpleName='DD'
+               or @SimpleName='LogExp'
                or @SimpleName='QuickSelect']"/>
     </properties>
   </rule>
@@ -139,6 +148,7 @@
       <property name="reportLevel" value="20"/>
       <property name="violationSuppressXPath"
         value="./ancestor-or-self::ClassDeclaration[@SimpleName='QuickSelect'
+               or @SimpleName='LogExp'
                or @SimpleName='Selection']"/>
     </properties>
   </rule>
@@ -147,9 +157,16 @@
       <property name="violationSuppressXPath"
         value="./ancestor-or-self::ClassDeclaration[@SimpleName='BoostGamma'
                or @SimpleName='BoostBeta'
+               or @SimpleName='ArcTrigPi'
                or @SimpleName='Sorting'
                or @SimpleName='Selection'
                or @SimpleName='QuickSelect']"/>
+    </properties>
+  </rule>
+  <rule ref="category/java/design.xml/AvoidDeeplyNestedIfStmts">
+    <properties>
+      <property name="violationSuppressXPath"
+        value="./ancestor-or-self::ClassDeclaration[@SimpleName='LogExp']"/>
     </properties>
   </rule>
   <rule ref="category/java/design.xml/ExcessivePublicCount">
@@ -216,7 +233,9 @@
                or @SimpleName='BoostBeta'
                or @SimpleName='BoostTrigamma'
                or @SimpleName='BoostTools'
-               or @SimpleName='BoostMath'] | ./ancestor-or-self::MethodDeclaration[@Image='ldexp']"/>
+               or @SimpleName='BoostMath'
+               or @SimpleName='ArcTrigPi'
+               or @SimpleName='LogExp'] | ./ancestor-or-self::MethodDeclaration[@Image='ldexp']"/>
     </properties>
   </rule>
 

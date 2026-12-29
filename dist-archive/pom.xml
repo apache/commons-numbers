@@ -213,6 +213,25 @@ under the License.
           <classifier>javadoc</classifier>
         </dependency>
 
+        <!-- Module: Math -->
+        <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-numbers-math</artifactId>
+          <version>${project.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-numbers-math</artifactId>
+          <version>${project.version}</version>
+          <classifier>sources</classifier>
+        </dependency>
+        <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-numbers-math</artifactId>
+          <version>${project.version}</version>
+          <classifier>javadoc</classifier>
+        </dependency>
+
         <!-- Module: Primes -->
         <dependency>
           <groupId>org.apache.commons</groupId>

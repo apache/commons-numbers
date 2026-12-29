@@ -49,6 +49,8 @@ The Apache Commons Numbers User Guide
 
   * {{{Gamma}Gamma}}
 
+  * {{{Math}Math}}
+
   * {{{Primes}Primes}}
 
   * {{{Quaternion}Quaternion}}
@@ -82,6 +84,8 @@ Overview
   * {{{../commons-numbers-fraction/index.html}commons-numbers-fraction}} - Utilities related to fractions such as rational numbers and continued fractions.
 
   * {{{../commons-numbers-gamma/index.html}commons-numbers-gamma}} - Utilities related to the "Gamma" function.
+
+  * {{{../commons-numbers-math/index.html}commons-numbers-math}} - Functions performing standard numeric operations.
 
   * {{{../commons-numbers-primes/index.html}commons-numbers-primes}} - Utilities related to prime numbers.
 
@@ -1285,6 +1289,54 @@ double result2 = IncompleteGamma.Lower.value(a, x, epsilon, maxIterations);
 
   The gamma functions are used to evaluate many of the probability distributions provided in the
   {{{https://commons.apache.org/proper/commons-statistics/}commons-statistics}} project.
+
+Math
+
+  The {{{../commons-numbers-math/index.html}commons-numbers-math}} module
+  provides functions performing standard numeric operations
+  ({{{../commons-numbers-math/apidocs/org/apache/commons/numbers/math/package-summary.html}math API}}).
+
+  The <<<StandardMath>>> class provides static methods for the following functions, some of which
+  have no equivalent in <<<java.lang.Math>>>:
+
+*---+---+
+Trigonometric, in units of \\( \\pi \\) | sinpi, cospi, tanpi, cotpi, asinpi, acospi, atanpi, atan2pi
+*---+---+
+Inverse hyperbolic | asinh, acosh, atanh
+*---+---+
+Exponential | exp, exp2, exp10, expm1, exp2m1, exp10m1
+*---+---+
+Logarithm | log, log2, log10, log1p, log2p1, log10p1
+*---+---+
+Power | pow, powr, pown, compoundn, rootn
+*---+---+
+Root | rsqrt, hypot
+*---+---+
+Exponent | ilogb
+*---+---+
+Classification | isNormal, isSubnormal
+*---+---+
+
+  The result is within 1 ulp of the exact result, and is the same on all platforms.
+  Functions specified by the C23 standard use the special cases of the standard. The methods
+  can be more accurate than the equivalent expression using <<<java.lang.Math>>>:
+
++------------------------------------------+
+double a = StandardMath.sinpi(1);
+double b = Math.sin(Math.PI);
+// a == 0
+// b == 1.2246467991473532E-16
+
+double c = StandardMath.log2(0x1.0p29);
+double d = Math.log(0x1.0p29) / Math.log(2);
+// c == 29
+// d == 29.000000000000004
+
+double e = StandardMath.rootn(-27, 3);
+double f = Math.pow(-27, 1.0 / 3);
+// e == -3
+// f == NaN
++------------------------------------------+
 
 Primes
 

@@ -27,6 +27,7 @@ MODULES=(commons-numbers-angle \
              commons-numbers-field \
              commons-numbers-fraction \
              commons-numbers-gamma \
+             commons-numbers-math \
              commons-numbers-primes \
              commons-numbers-quaternion \
              commons-numbers-rootfinder)
