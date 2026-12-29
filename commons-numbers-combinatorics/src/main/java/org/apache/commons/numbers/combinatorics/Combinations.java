@@ -108,6 +108,12 @@ public final class Combinations implements Iterable<int[]> {
      * When performing a comparison, if an element of the array is not
      * within the interval [0, {@code n}), an {@code IllegalArgumentException}
      * will be thrown.
+     * <p>
+     * Note that each comparison sorts copies of the input arrays, so comparing
+     * unsorted arrays incurs sorting overhead on every call. Behaviour is
+     * undefined if an input array contains duplicate elements (which is not a
+     * valid combination).
+     * </p>
      *
      * @return a comparator.
      */
