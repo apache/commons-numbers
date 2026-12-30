@@ -29,12 +29,11 @@ import java.util.function.DoubleFunction;
  */
 public class Slerp implements DoubleFunction<Quaternion> {
     /**
-     * Threshold max value for the dot product.
-     * If the quaternion dot product is greater than this value (i.e. the
-     * quaternions are very close to each other), then the quaternions are
+     * Threshold for the angle between the quaternions.
+     * If the angle is smaller than this value then the quaternions are
      * linearly interpolated instead of spherically interpolated.
      */
-    private static final double MAX_DOT_THRESHOLD = 0.9995;
+    private static final double MIN_ANGLE = 1e-10;
     /** Start of the interpolation. */
     private final Quaternion start;
     /** End of the interpolation. */
@@ -53,21 +52,20 @@ public class Slerp implements DoubleFunction<Quaternion> {
         this.start = start.positivePolarForm();
 
         final Quaternion e = end.positivePolarForm();
-        double dot = this.start.dot(e);
+        final double dot = this.start.dot(e);
 
         // If the dot product is negative, then the interpolation won't follow the shortest
         // angular path between the two quaterions. In this case, invert the end quaternion
         // to produce an equivalent rotation that will give us the path we want.
-        if (dot < 0) {
-            dot = -dot;
-            this.end = e.negate();
-        } else {
-            this.end = e;
-        }
+        this.end = dot < 0 ? e.negate() : e;
 
-        algo = dot > MAX_DOT_THRESHOLD ?
+        // Angle between the unit quaternions, in [0, pi/2].
+        // Note: acos(dot) is not accurate for a small angle.
+        final double theta = 2 * Math.asin(0.5 * this.end.subtract(this.start).norm());
+
+        algo = theta < MIN_ANGLE ?
             new Linear() :
-            new Spherical(dot);
+            new Spherical(theta);
     }
 
     /**
@@ -126,10 +124,10 @@ public class Slerp implements DoubleFunction<Quaternion> {
         private final double sinTheta;
 
         /** Create an instance.
-         * @param dot Dot product of the start and end quaternions.
+         * @param theta Angle between the start and end quaternions.
          */
-        Spherical(double dot) {
-            theta = Math.acos(dot);
+        Spherical(double theta) {
+            this.theta = theta;
             sinTheta = Math.sin(theta);
         }
 
