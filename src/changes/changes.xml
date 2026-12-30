@@ -56,6 +56,13 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="Poorav Rastogi">
+        "Slerp": Fix accuracy and extrapolation for small angles. Avoid use of
+        acos on the dot product and directly measure the angle between
+        quaternions using asin which maintains accuracy for small angles.
+        Linear interpolation is used for angles below 1e-10, a change from
+        the previous of about 3.6 used to avoid precision loss in acos.
+      </action>
       <action dev="aherbert" type="fix" due-to="w15115">
         "CosAngle": Scale vectors by L2 norm exponent to avoid dot-product
         overflow/underflow.
