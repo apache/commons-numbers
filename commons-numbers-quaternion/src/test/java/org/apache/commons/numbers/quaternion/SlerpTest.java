@@ -20,6 +20,8 @@ import org.apache.commons.numbers.core.Precision;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class SlerpTest {
 
@@ -172,6 +174,43 @@ class SlerpTest {
 
         assertQuaternion(createZRotation(0.25 * Math.PI), slerp.apply(1));
         assertQuaternion(createZRotation(0.5 * Math.PI), slerp.apply(2));
+    }
+
+    /**
+     * Test the interpolation angle for a rotation of a few degrees or less around the z axis.
+     * This includes values of t outside of [0, 1].
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "3, 0.25",
+        "3, 0.75",
+        "3, 10",
+        "3, 30",
+        "3, -20",
+        "1, 60",
+        "0.01, 0.3",
+        "0.01, 5000",
+        "1e-6, 0.3",
+        "1e-6, 1e6",
+        "1e-12, 0.3",
+    })
+    void testSlerp_smallAngle(double degrees, double t) {
+        // arrange
+        final double angle = Math.toRadians(degrees);
+        final Quaternion q1 = createZRotation(0.5);
+        final Quaternion q2 = createZRotation(0.5 + angle);
+
+        // act
+        final Quaternion result = new Slerp(q1, q2).apply(t);
+
+        // assert
+        final Quaternion expected = createZRotation(0.5 + t * angle).positivePolarForm();
+        // Note: q1 and q2 are rounded to double. The error is scaled by t.
+        final double eps = 2e-16 * Math.max(5, Math.abs(t));
+        Assertions.assertEquals(expected.getW(), result.getW(), eps);
+        Assertions.assertEquals(0, result.getX());
+        Assertions.assertEquals(0, result.getY());
+        Assertions.assertEquals(expected.getZ(), result.getZ(), eps);
     }
 
     @Test
