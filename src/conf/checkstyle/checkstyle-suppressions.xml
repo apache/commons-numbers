@@ -20,6 +20,8 @@
     "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 <suppressions>
   <suppress checks="Indentation" files=".*[/\\]combinatorics[/\\]Factorial\.java" />
+  <!-- Table with continuation lines for each entry. -->
+  <suppress checks="Indentation" files=".*[/\\]math[/\\]ArcTrigPi\.java" />
   <suppress checks="ParameterNumber" files=".*[/\\]core[/\\]LinearCombination[s]?\.java" />
   <suppress checks="FileLengthCheck" files=".*[/\\]Complex(Test)?\.java" />
   <suppress checks="FileLengthCheck" files=".*jmh[/\\]core[/\\]LinearCombinations.java" />
@@ -75,6 +77,7 @@
   <suppress checks="MethodLength" files=".*[/\\]LinearCombination.*Test.java" />
   <suppress checks="FileLengthCheck" files=".*[/\\]gamma[/\\]BoostGammaTest.java" />
   <suppress checks="MethodLength" files=".*[/\\]BoostBetaTest.java" />
+  <suppress checks="FileLength" files=".*[/\\]math[/\\]StandardMathTest.java" />
   <suppress checks="UnnecessaryParentheses" files=".*[/\\]gamma[/\\]BoostGammaTest.java" />
   <suppress checks="ParameterNumber" files=".*[/\\]DDTest\.java" />
   <suppress checks="FileLength" files=".*[/\\]arrays[/\\]SelectionTest.java" />

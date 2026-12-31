@@ -84,6 +84,11 @@
     <Method name="digammaImp"/>
     <BugPattern name="FE_FLOATING_POINT_EQUALITY"/>
   </Match>
+  <Match>
+    <Class name="org.apache.commons.numbers.math.Roots"/>
+    <Method name="rsqrtKernel"/>
+    <BugPattern name="FE_FLOATING_POINT_EQUALITY"/>
+  </Match>
 
   <Match>
     <Or>
