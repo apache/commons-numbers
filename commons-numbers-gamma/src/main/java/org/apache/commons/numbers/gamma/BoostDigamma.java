@@ -84,10 +84,12 @@ final class BoostDigamma {
         // Check for negative arguments and use reflection:
         //
         if (x <= -1) {
+            // Argument reduction for tan:
+            // Update from the Boost method to compute this before the reflection.
+            // The value 1 - x can be rounded, which moves x to or away from the pole.
+            double remainder = -x - Math.floor(-x);
             // Reflect:
             x = 1 - x;
-            // Argument reduction for tan:
-            double remainder = x - Math.floor(x);
             // Update from the Boost method to handle half-integers.
             // 1 / tan(pi z) = cos(pi z) / sin(pi z)
             // As z -> 0.5, sin(pi z) -> 1
