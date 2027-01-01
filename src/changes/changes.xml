@@ -56,6 +56,12 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="w15115">
+        "Combinations.LexicographicComparator": Avoid long overflow in combinations
+        compared with a single base-n polynomial. Combinations are now compared
+        using elements directly which works for any valid (n, k). Pre-sorting
+        combinations is now documented as significantly increasing performance.
+      </action>
       <action dev="aherbert" type="add" due-to="Alex Herbert" issue="NUMBERS-226">
         New "commons-numbers-math" module. Adds "StandardMath" with functions
         performing standard numeric operations, such as those specified by ISO C23,
