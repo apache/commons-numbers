@@ -56,6 +56,13 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="fix" due-to="Poorav Rastogi">
+        "Digamma": Fix the result close to the poles at negative integers.
+      </action>
+      <action dev="aherbert" type="fix" due-to="Poorav Rastogi">
+        "ErfDifference": Switch to numerical integration for very close values
+        where the difference of error functions cancels.
+      </action>
       <action dev="aherbert" type="fix" due-to="w15115">
         "Combinations.LexicographicComparator": Avoid long overflow in combinations
         compared with a single base-n polynomial. Combinations are now compared
