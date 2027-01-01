@@ -56,6 +56,11 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-226">
+        "Complex": Update abs to use the implementation of "StandardMath" hypot.
+        Improves accuracy by correcting the rounding of the square root, and by
+        avoiding double rounding when rescaling a sub-normal result.
+      </action>
       <action dev="aherbert" type="fix" due-to="Poorav Rastogi">
         "Digamma": Fix the result close to the poles at negative integers.
       </action>
