@@ -32,6 +32,18 @@ public final class ErfDifference {
      * </ul>
      */
     private static final double X_CRIT = 0.47693627620446993;
+    /** Limit on the width multiplied by the largest magnitude (or at least 1) to use numerical
+     * integration. The integral and the difference have a similar error at this limit.
+     * This was measured using a sliding window [x1, x2] of different widths. */
+    private static final double NARROW_WIDTH = 0.1875;
+    /** 1 / sqrt(pi). */
+    private static final double ONE_OVER_ROOT_PI = 0.5641895835477563;
+    /** Nodes of the 5-point Gauss-Legendre rule on [-1, 1]. The other nodes are 0 and the negatives. */
+    private static final double[] GL_X = {0.5384693101056831, 0.906179845938664};
+    /** Weights of the 5-point Gauss-Legendre rule for the nodes {@link #GL_X}. */
+    private static final double[] GL_W = {0.47862867049936647, 0.23692688505618908};
+    /** Weight of the 5-point Gauss-Legendre rule for the node at 0. */
+    private static final double GL_W0 = 0.5688888888888889;
 
     /** Private constructor. */
     private ErfDifference() {
@@ -52,6 +64,16 @@ public final class ErfDifference {
         if (x1 > x2) {
             return -value(x2, x1);
         }
+        if (x1 == x2) {
+            return 0;
+        }
+        // The difference of two similar values has cancellation
+        if ((x2 - x1) * Math.max(1, Math.max(Math.abs(x1), Math.abs(x2))) < NARROW_WIDTH) {
+            // Integrate from the value closest to zero
+            return Math.abs(x1) <= Math.abs(x2) ?
+                integrate(x1, x2 - x1) :
+                integrate(-x2, x2 - x1);
+        }
         if (x1 < -X_CRIT) {
             if (x2 < 0) {
                 return Erfc.value(-x2) - Erfc.value(-x1);
@@ -63,5 +85,25 @@ public final class ErfDifference {
             return Erfc.value(x1) - Erfc.value(x2);
         }
         return Erf.value(x2) - Erf.value(x1);
+    }
+
+    /**
+     * Compute {@code erf(x + w) - erf(x)} using numerical integration of
+     * {@code 2 / sqrt(pi) * exp(-t^2)}.
+     *
+     * @param x Value.
+     * @param w Width.
+     * @return the difference
+     */
+    private static double integrate(double x, double w) {
+        // exp(-(x + s)^2) = exp(-x^2) * exp(-s * (2x + s))
+        final double h = 0.5 * w;
+        double sum = GL_W0 * Math.exp(-h * (2 * x + h));
+        for (int i = 0; i < GL_X.length; i++) {
+            final double s1 = h * (1 - GL_X[i]);
+            final double s2 = h * (1 + GL_X[i]);
+            sum += GL_W[i] * (Math.exp(-s1 * (2 * x + s1)) + Math.exp(-s2 * (2 * x + s2)));
+        }
+        return w * ONE_OVER_ROOT_PI * sum * BoostErf.expmxx(x);
     }
 }

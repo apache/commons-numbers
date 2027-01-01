@@ -18,6 +18,9 @@ package org.apache.commons.numbers.gamma;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Tests for {@link ErfDifference}.
@@ -55,5 +58,41 @@ class ErfDifferenceTest {
         Assertions.assertTrue(Erf.value(Math.nextUp(x)) > 0.5);
         Assertions.assertEquals(0.5, Erfc.value(x));
         Assertions.assertTrue(Erfc.value(Math.nextUp(x)) < 0.5);
+    }
+
+    /**
+     * Test values that are close together, including both sides of the switch to numerical
+     * integration. The expected values are computed using mpmath.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "0.0, 1e-10, 1.128379167095512615e-10",
+        "-1e-10, 2e-10, 3.385137501286537845e-10",
+        "0.1, 0.10000000000100001, 1.1171579006595429038e-12",
+        "0.5, 0.500001, 8.7878213956927881454e-7",
+        "0.5, 0.5000000000000001, 9.7564465277360484276e-17",
+        "0.9, 1.0, 0.045792580526882729677",
+        "0.45, 0.55, 0.087841646538185307471",
+        "1.0, 1.000000001, 4.1510753135163547845e-10",
+        "-1.0, -0.999999999, 4.1510748609566038542e-10",
+        "3.0, 3.0000001, 1.3925300994294169487e-11",
+        "3.0, 3.06, 7.0089175986913389816e-6",
+        "3.0, 3.07, 7.9479041152647078722e-6",
+        "10.0, 10.0000000001, 4.1976565744723938758e-54",
+        "25.0, 25.00001, 4.1523628861151797971e-277",
+        "1e-20, 1.0000000001e-20, 1.1283791706736896298e-30",
+    })
+    void testNarrowDifference(double x1, double x2, double expected) {
+        Assertions.assertEquals(expected, ErfDifference.value(x1, x2), expected * 2e-15);
+        // Exact symmetry
+        Assertions.assertEquals(ErfDifference.value(x1, x2), ErfDifference.value(-x2, -x1));
+        Assertions.assertEquals(-ErfDifference.value(x1, x2), ErfDifference.value(x2, x1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0, 0.1, 1, 30, 1e300, Double.POSITIVE_INFINITY})
+    void testEqualValues(double x) {
+        Assertions.assertEquals(0, ErfDifference.value(x, x));
+        Assertions.assertEquals(0, ErfDifference.value(-x, -x));
     }
 }
