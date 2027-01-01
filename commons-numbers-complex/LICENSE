@@ -212,18 +212,8 @@ subject to the terms and conditions of the following licenses.
 For the Commons Numbers Complex (commons-numbers-complex-x.x.x.jar)
 component:
 
-   * Part of Complex is licensed under the Freely Distributable Math
-     Library License and the Boost Software License Version 1.0
-
-Freely Distributable Math Library License
-
-Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-
-Developed at SunSoft, a Sun Microsystems, Inc. business.
-Permission to use, copy, modify, and distribute this
-software is freely granted, provided that this notice
-is preserved.
-
+   * Part of Complex is licensed under the
+     Boost Software License Version 1.0
 
 Boost Software License - Version 1.0 - August 17th, 2003
 

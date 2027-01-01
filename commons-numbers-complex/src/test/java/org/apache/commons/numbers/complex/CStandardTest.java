@@ -17,6 +17,7 @@
 
 package org.apache.commons.numbers.complex;
 
+import org.apache.commons.numbers.math.StandardMath;
 import org.apache.commons.rng.UniformRandomProvider;
 import org.apache.commons.rng.simple.RandomSource;
 import org.junit.jupiter.api.Assertions;
@@ -969,6 +970,60 @@ class CStandardTest {
             }
         };
         assertAbs(rng, cisGenerator, cisGenerator, samples);
+    }
+
+    /**
+     * Test {@link Complex#abs()} is identical to {@link StandardMath#hypot(double, double)}.
+     * The implementation is a copy of that function. If this test fails then the two
+     * implementations must be synchronized.
+     */
+    @Test
+    void testAbsIsStandardMathHypot() {
+        // Limits used in the implementation: the scaling thresholds and the exponent gap
+        final double[] values = {0, Double.MIN_VALUE, 0x1.0p-1050, Double.MIN_NORMAL, 0x1.0p-600,
+            0x1.0p-477, 0x1.0p-450, 0x1.0p-423, 0x1.0p-27, 1, 0x1.0p27, 0x1.0p473, 0x1.0p500, 0x1.0p600,
+            0x1.0p1023, Double.MAX_VALUE, Double.POSITIVE_INFINITY, Double.NaN};
+        for (final double a : values) {
+            for (final double b : values) {
+                for (final double x : new double[] {Math.nextDown(a), a, Math.nextUp(a)}) {
+                    for (final double y : new double[] {Math.nextDown(b), b, Math.nextUp(b)}) {
+                        assertAbsIsStandardMathHypot(x, y);
+                        assertAbsIsStandardMathHypot(-x, y);
+                        assertAbsIsStandardMathHypot(x, -y);
+                    }
+                }
+            }
+        }
+        final UniformRandomProvider rng = RandomSource.XO_RO_SHI_RO_128_PP.create();
+        for (int i = 0; i < 10000; i++) {
+            // Any finite or non-finite value
+            final long bits = rng.nextLong();
+            final double x = Double.longBitsToDouble(bits);
+            assertAbsIsStandardMathHypot(x, Double.longBitsToDouble(rng.nextLong()));
+            // Exponent difference in [-30, 30]. This may change the sign of y or create
+            // a non-finite value.
+            final long gap = (long) (rng.nextInt(61) - 30) << 52;
+            assertAbsIsStandardMathHypot(x, Double.longBitsToDouble((bits ^ (rng.nextLong() >>> 12)) + gap));
+            // Sub-normal
+            assertAbsIsStandardMathHypot(Double.longBitsToDouble(rng.nextLong() >>> 12),
+                                         Double.longBitsToDouble(rng.nextLong() >>> 12));
+            // Close to 1
+            assertAbsIsStandardMathHypot(rng.nextDouble(), rng.nextDouble());
+            // Unit circle. The result is close to a power of 2 where the spacing of doubles changes.
+            final double u = rng.nextDouble();
+            assertAbsIsStandardMathHypot(u, Math.sqrt((1 - u) * (1 + u)));
+        }
+    }
+
+    /**
+     * Assert {@link Complex#abs()} is identical to {@link StandardMath#hypot(double, double)}.
+     *
+     * @param x the real part
+     * @param y the imaginary part
+     */
+    private static void assertAbsIsStandardMathHypot(double x, double y) {
+        Assertions.assertEquals(StandardMath.hypot(x, y), Complex.ofCartesian(x, y).abs(),
+            () -> String.format("abs(%s, %s)", x, y));
     }
 
     /**

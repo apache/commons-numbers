@@ -198,19 +198,26 @@ public final class Complex implements Serializable  {
      */
     private static final double EXP_M = Math.exp(SAFE_EXP);
 
-    /** 54 shifted 20-bits to align with the exponent of the upper 32-bits of a double. */
-    private static final int EXP_54 = 0x36_00000;
-    /** Represents an exponent of 500 in unbiased form shifted 20-bits to align with the upper 32-bits of a double. */
-    private static final int EXP_500 = 0x5f3_00000;
-    /** Represents an exponent of 1024 in unbiased form (infinite or nan)
-     * shifted 20-bits to align with the upper 32-bits of a double. */
-    private static final int EXP_1024 = 0x7ff_00000;
-    /** Represents an exponent of -500 in unbiased form shifted 20-bits to align with the upper 32-bits of a double. */
-    private static final int EXP_NEG_500 = 0x20b_00000;
-    /** 2^600. */
-    private static final double TWO_POW_600 = 0x1.0p+600;
-    /** 2^-600. */
-    private static final double TWO_POW_NEG_600 = 0x1.0p-600;
+    /** Bits of positive infinity. This is also the mask to extract the exponent of a double. */
+    private static final long INF_BITS = Double.doubleToRawLongBits(Double.POSITIVE_INFINITY);
+    /** Bits of the minimum normal value. */
+    private static final long MIN_NORMAL_BITS = Double.doubleToRawLongBits(Double.MIN_NORMAL);
+    /** Mask to extract the sign, exponent and high 26 bits of the significand of a double. */
+    private static final long HIGH26_MASK = 0xffff_ffff_f800_0000L;
+    /**
+     * hypot: difference of the magnitude bits for the early return of the larger magnitude. A
+     * difference of at least 27 * 2^52 is a ratio of at least 2^27: the larger magnitude is the
+     * correctly rounded result as {@code (lo / hi)^2 / 2 < 2^-54}.
+     */
+    private static final long HYPOT_GAP = 27L << 52;
+    /**
+     * hypot hot path: lower bound on the smaller magnitude (2^-450). All terms of the residual are
+     * zero or a normal number: they are multiples of the square of the least significant bit, which
+     * is at least 2^-1004.
+     */
+    private static final long HYPOT_LOW = Double.doubleToRawLongBits(0x1.0p-450);
+    /** hypot hot path: upper bound on the larger magnitude (2^500); the sum of squares cannot overflow. */
+    private static final long HYPOT_HIGH = Double.doubleToRawLongBits(0x1.0p500);
 
     /** Serializable version identifier. */
     private static final long serialVersionUID = 20180201L;
@@ -3014,6 +3021,20 @@ public final class Complex implements Serializable  {
     }
 
     /**
+     * Compute the round-off from the square of a number.
+     *
+     * @param a Value.
+     * @param square Square of the number.
+     * @return the round-off
+     * @see #splitHigh(double)
+     * @see #squareLow(double, double, double)
+     */
+    private static double squareLow(double a, double square) {
+        final double high = splitHigh(a);
+        return squareLow(a - high, high, square);
+    }
+
+    /**
      * Compute the round-off from the sum of two numbers {@code a} and {@code b} using
      * Dekker's two-sum algorithm. The values are required to be ordered by magnitude:
      * {@code |a| >= |b|}.
@@ -3485,224 +3506,150 @@ public final class Complex implements Serializable  {
      *
      * <p>The computed result is expected to be within 1 ulp of the exact result.
      *
-     * <p>This method is a replacement for {@link Math#hypot(double, double)}. There
-     * will be differences between this method and {@code Math.hypot(double, double)} due
-     * to the use of a different algorithm to compute the high precision sum of
-     * {@code x^2 + y^2}. This method has been tested to have a lower maximum error from
-     * the exact result; any differences are expected to be 1 ULP indicating a rounding
-     * change in the sum.
+     * <p>This method does not call {@link Math#hypot(double, double)}. That method is slow before
+     * Java 9 as it is a native function.
      *
-     * <p>JDK9 ported the hypot function to Java for bug JDK-7130085 due to the slow performance
-     * of the method as a native function. Benchmarks of the Complex class for functions that
-     * use hypot confirm this is slow pre-Java 9. This implementation outperforms the new faster
-     * {@code Math.hypot(double, double)} on JDK 11 (LTS). See the Commons numbers examples JMH
-     * module for benchmarks. Comparisons with alternative implementations indicate
-     * performance gains are related to edge case handling and elimination of an unpredictable
-     * branch in the computation of {@code x^2 + y^2}.
-     *
-     * <p>This port was adapted from the "Freely Distributable Math Library" hypot function.
-     * This method only (and not invoked methods within) is distributed under the terms of the
-     * original notice as shown below:
-     * <pre>
-     * ====================================================
-     * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-     *
-     * Developed at SunSoft, a Sun Microsystems, Inc. business.
-     * Permission to use, copy, modify, and distribute this
-     * software is freely granted, provided that this notice
-     * is preserved.
-     * ====================================================
-     * </pre>
-     *
-     * <p>Note: The fdlibm c code makes use of the language ability to read and write directly
-     * to the upper and lower 32-bits of the 64-double. The function performs
-     * checking on the upper 32-bits for the magnitude of the two numbers by accessing
-     * the exponent and 20 most significant bits of the mantissa. These upper bits
-     * are manipulated during scaling and then used to perform extended precision
-     * computation of the sum {@code x^2 + y^2} where the high part of the number has 20-bit
-     * precision. Manipulation of direct bits has no equivalent in Java
-     * other than use of {@link Double#doubleToLongBits(double)} and
-     * {@link Double#longBitsToDouble(long)}. To avoid conversion to and from long and double
-     * representations this implementation only scales the double representation. The high
-     * and low parts of a double for the extended precision computation are extracted
-     * using the method of Dekker (1971) to create two 26-bit numbers. This works for sub-normal
-     * numbers and reduces the maximum error in comparison to fdlibm hypot which does not
-     * use a split number algorithm for sub-normal numbers.
+     * <p>Note: This method, and the methods it calls, are a copy of the implementation of {@code hypot}
+     * in {@code o.a.c.numbers.math.StandardMath}. This avoids a dependency for a single function.
+     * The tests require that the results are identical.
      *
      * @param x Value x
      * @param y Value y
      * @return sqrt(x^2 + y^2)
-     * @see Math#hypot(double, double)
-     * @see <a href="https://www.netlib.org/fdlibm/e_hypot.c">fdlibm e_hypot.c</a>
-     * @see <a href="https://bugs.java.com/bugdatabase/view_bug.do?bug_id=7130085">JDK-7130085 : Port fdlibm hypot to Java</a>
      */
     private static double hypot(double x, double y) {
-        // Differences to the fdlibm reference:
-        //
-        // 1. fdlibm orders the two parts using the magnitude of the upper 32-bits.
-        // This incorrectly orders numbers which differ only in the lower 32-bits.
-        // This invalidates hypot(x, y) = hypot(y, x) for small sub-normal numbers and a minority
-        // of cases of normal numbers. This implementation forces the |x| >= |y| order
-        // using the entire 63-bits of the unsigned doubles to ensure the function
-        // is commutative.
-        //
-        // 2. fdlibm computed scaling by directly writing changes to the exponent bits
-        // and maintained the high part (ha) during scaling for use in the high
-        // precision sum x^2 + y^2. Since exponent scaling cannot be applied to sub-normals
-        // the original version dropped the split number representation for sub-normals
-        // and can produce maximum errors above 1 ULP for sub-normal numbers.
-        // This version uses Dekker's method to split the number. This can be applied to
-        // sub-normals and allows dropping the condition to check for sub-normal numbers
-        // since all small numbers are handled with a single scaling factor.
-        // The effect is increased precision for the majority of sub-normal cases where
-        // the implementations compute a different result.
-        //
-        // 3. An alteration is done here to add an 'else if' instead of a second
-        // 'if' statement. Thus you cannot scale down and up at the same time.
-        //
-        // 4. There is no use of the absolute double value. The magnitude comparison is
-        // performed using the long bit representation. The computation x^2+y^2 is
-        // insensitive to the sign bit. Thus use of Math.abs(double) is only in edge-case
-        // branches.
-        //
-        // 5. The exponent different to ignore the smaller component has changed from 60 to 54.
-        //
-        // Original comments from fdlibm are in c style: /* */
-        // Extra comments added for reference.
-        //
-        // Note that the high 32-bits are compared to constants.
-        // The lowest 20-bits are the upper bits of the 52-bit mantissa.
-        // The next 11-bits are the biased exponent. The sign bit has been cleared.
-        // Scaling factors are powers of two for exact scaling.
-        // For clarity the values have been refactored to named constants.
-
-        // The mask is used to remove the sign bit.
-        final long xbits = Double.doubleToRawLongBits(x) & UNSIGN_MASK;
-        final long ybits = Double.doubleToRawLongBits(y) & UNSIGN_MASK;
-
-        // Order by magnitude: |a| >= |b|
-        double a;
-        double b;
-        /* High word of x & y */
-        final int ha;
-        final int hb;
-        if (ybits > xbits) {
-            a = y;
-            b = x;
-            ha = (int) (ybits >>> 32);
-            hb = (int) (xbits >>> 32);
-        } else {
-            a = x;
-            b = y;
-            ha = (int) (xbits >>> 32);
-            hb = (int) (ybits >>> 32);
+        final long ax = Double.doubleToRawLongBits(x) & UNSIGN_MASK;
+        final long ay = Double.doubleToRawLongBits(y) & UNSIGN_MASK;
+        final long hi = Math.max(ax, ay);
+        final long lo = Math.min(ax, ay);
+        // The larger magnitude is the result for a large exponent gap. This includes a finite
+        // value with infinite or NaN (the result is the non-finite value) but not NaN with infinity.
+        if (hi - lo >= HYPOT_GAP) {
+            return Double.longBitsToDouble(hi);
         }
-
-        // Check if the smaller part is significant.
-        // a^2 is computed in extended precision for an effective mantissa of 106-bits.
-        // An exponent difference of 54 is where b^2 will not overlap a^2.
-        if ((ha - hb) > EXP_54) {
-            /* a/b > 2**54 */
-            // or a is Inf or NaN.
-            // No addition of a + b for sNaN.
-            return Math.abs(a);
+        // Single test for: smaller magnitude < 2^-450 (including zero), larger magnitude >= 2^500
+        // (including infinite and NaN)
+        if (((lo - HYPOT_LOW) | (HYPOT_HIGH - 1 - hi)) < 0) {
+            return hypotCold(hi, lo);
         }
-
-        double rescale = 1.0;
-        if (ha > EXP_500) {
-            /* a > 2^500 */
-            if (ha >= EXP_1024) {
-                /* Inf or NaN */
-                // Check b is infinite for the IEEE754 result.
-                // No addition of a + b for sNaN.
-                return Math.abs(b) == Double.POSITIVE_INFINITY ?
-                    Double.POSITIVE_INFINITY :
-                    Math.abs(a);
-            }
-            /* scale a and b by 2^-600 */
-            // Before scaling: a in [2^500, 2^1023].
-            // After scaling: a in [2^-100, 2^423].
-            // After scaling: b in [2^-154, 2^423].
-            a *= TWO_POW_NEG_600;
-            b *= TWO_POW_NEG_600;
-            rescale = TWO_POW_600;
-        } else if (hb < EXP_NEG_500) {
-            // No special handling of sub-normals.
-            // These do not matter when we do not manipulate the exponent bits
-            // for scaling the split representation.
-
-            // Intentional comparison with zero.
-            if (b == 0) {
-                return Math.abs(a);
-            }
-
-            /* scale a and b by 2^600 */
-            // Effective min exponent of a sub-normal = -1022 - 52 = -1074.
-            // Before scaling: b in [2^-1074, 2^-501].
-            // After scaling: b in [2^-474, 2^99].
-            // After scaling: a in [2^-474, 2^153].
-            a *= TWO_POW_600;
-            b *= TWO_POW_600;
-            rescale = TWO_POW_NEG_600;
-        }
-
-        // High precision x^2 + y^2
-        return Math.sqrt(x2y2(a, b)) * rescale;
+        return hypotKernel(x, y, hi, lo);
     }
 
     /**
-     * Return {@code x^2 + y^2} with high accuracy.
+     * Computes hypot for the cold path: NaN, zero or infinite arguments, or arguments that require
+     * scaling. The difference of the magnitude bits must be below {@link #HYPOT_GAP}.
      *
-     * <p>It is assumed that {@code 2^500 > |x| >= |y| > 2^-500}. Thus there will be no
-     * overflow or underflow of the result. The inputs are not assumed to be unsigned.
-     *
-     * <p>The computation is performed using Dekker's method for extended precision
-     * multiplication of x and y and then summation of the extended precision squares.
-     *
-     * @param x Value x.
-     * @param y Value y
-     * @return x^2 + y^2
-     * @see <a href="https://doi.org/10.1007/BF01397083">
-     * Dekker (1971) A floating-point technique for extending the available precision</a>
+     * @param hi Magnitude bits of the larger argument.
+     * @param lo Magnitude bits of the smaller argument.
+     * @return sqrt(x^2 + y^2)
      */
-    private static double x2y2(double x, double y) {
-        // Note:
-        // This method is different from the high-accuracy summation used in fdlibm for hypot.
-        // The summation could be any valid computation of x^2+y^2. However since this follows
-        // the re-scaling logic in hypot(x, y) the use of high precision has relatively
-        // less performance overhead than if used without scaling.
-        // The Dekker algorithm is branchless for better performance
-        // than the fdlibm method with a maximum ULP error of approximately 0.86.
-        //
-        // See NUMBERS-143 for analysis.
+    private static double hypotCold(long hi, long lo) {
+        if (hi >= INF_BITS) {
+            // NaN or infinite: infinity takes precedence over NaN
+            return hi == INF_BITS || lo == INF_BITS ? Double.POSITIVE_INFINITY : Double.NaN;
+        }
+        if (lo == 0) {
+            return Double.longBitsToDouble(hi);
+        }
+        if (hi >= HYPOT_HIGH) {
+            // lo > hi 2^-27 >= 2^473: the values scaled by 2^-600 are normal
+            return hypotKernel(Double.longBitsToDouble(hi) * 0x1.0p-600,
+                               Double.longBitsToDouble(lo) * 0x1.0p-600) * 0x1.0p600;
+        }
+        // lo < 2^-450 and hi < 2^-423: scale up by 2^600 (exact).
+        // A sub-normal is scaled from its significand bits so no operation has a sub-normal operand.
+        // All scaled values are multiples of 2^-474 so the low parts of the squares are exact.
+        final double a = scaleUp(hi);
+        final double b = scaleUp(lo);
+        if (hi >= MIN_NORMAL_BITS) {
+            // The result >= hi is normal: the rescale is exact
+            return hypotKernel(a, b) * 0x1.0p-600;
+        }
+        // Possible sub-normal result: round the root once to a multiple of 2^-474 (the scaled
+        // MIN_VALUE). The root is s + e with e = res / (2s). The root is below sqrt(2) 2^-1022:
+        // the grid of 2^-1074 is also the spacing of the first normal binade, so the rounded
+        // multiple m of 2^-1074 is the bits of the result, sub-normal or normal.
+        final double aa = a * a;
+        final double bb = b * b;
+        final double r = aa + bb;
+        final double s = Math.sqrt(r);
+        final double c = r - aa;
+        final double low = ((aa - (r - c)) + (bb - c)) + (squareLow(a, aa) + squareLow(b, bb));
+        final double ss = s * s;
+        final double res = ((r - ss) - squareLow(s, ss)) + low;
+        // In units of 2^-474: q = s 2^474 < 2^53 (exact). s is within 1.25 ulp of the root,
+        // and 1 ulp of s is at most 1 unit: the rounding offset from floor(q) is in [-1, 2].
+        // There are no exact ties: (2m + 1)^2 2^-950 is not a sum of squares of multiples of 2^-474.
+        final double q = s * 0x1.0p474;
+        final double fq = Math.floor(q);
+        final double frac = (q - fq) + res / (2 * s) * 0x1.0p474;
+        return Double.longBitsToDouble((long) fq + (long) Math.floor(frac + 0.5));
+    }
 
-        // Do a Dekker summation of double length products x*x and y*y
-        // (10 multiply and 20 additions).
-        final double xx = x * x;
-        final double yy = y * y;
-        // Compute the round-off from the products.
-        // With FMA hardware support in JDK 9+ this can be replaced with the much faster:
-        // xxLow = Math.fma(x, x, -xx)
-        // yyLow = Math.fma(y, y, -yy)
-        // Dekker mul12
-        final double xHigh = splitHigh(x);
-        final double xLow = x - xHigh;
-        final double xxLow = squareLow(xLow, xHigh, xx);
-        // Dekker mul12
-        final double yHigh = splitHigh(y);
-        final double yLow = y - yHigh;
-        final double yyLow = squareLow(yLow, yHigh, yy);
-        // Dekker add2
-        final double r = xx + yy;
-        // Note: The order is important. Assume xx > yy and drop Dekker's conditional
-        // check for which is the greater magnitude.
-        // s = xx - r + yy + yyLow + xxLow
-        // z = r + s
-        // zz = r - z + s
-        // Here we compute z inline and ignore computing the round-off zz.
-        // Note: The round-off could be used with Dekker's sqrt2 method.
-        // That adds 7 multiply, 1 division and 19 additions doubling the cost
-        // and reducing error to < 0.5 ulp for the final sqrt.
-        return xx - r + yy + yyLow + xxLow + r;
+    /**
+     * Scales the magnitude bits of a finite value below 2^-423 up by 2^600. A sub-normal value is
+     * scaled from its significand bits.
+     *
+     * @param bits Magnitude bits.
+     * @return the scaled value
+     */
+    private static double scaleUp(long bits) {
+        return bits < MIN_NORMAL_BITS ? bits * 0x1.0p-474 : Double.longBitsToDouble(bits) * 0x1.0p600;
+    }
+
+    /**
+     * Computes {@code sqrt(x^2 + y^2)} for non-negative {@code x >= y}.
+     *
+     * @param x Larger value.
+     * @param y Smaller value.
+     * @return sqrt(x^2 + y^2)
+     * @see #hypotKernel(double, double, long, long)
+     */
+    private static double hypotKernel(double x, double y) {
+        return hypotKernel(x, y, Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(y));
+    }
+
+    /**
+     * Computes {@code sqrt(x^2 + y^2)}. The magnitudes must be at least 2^-459 (or multiples of 2^-511)
+     * so the terms of the residual do not underflow, and the sum of squares must not overflow.
+     *
+     * <p>The values {@code x} and {@code y} have any sign and order. The bits are those of their
+     * magnitudes with the larger first. The caller has both; the first estimate of the root uses the
+     * values and does not wait for the bits.
+     *
+     * <p>The result {@code s} from the rounded sum is within 1.25 ulp of the root. It is corrected by
+     * one ulp using the residual {@code res = x^2 + y^2 - s^2}: the root is above the midpoint
+     * {@code s + u/2} when {@code res > s u}, approximately (u = ulp(s)). Below a power of 2 the
+     * spacing of doubles is {@code u/2} and the correction downwards uses half the step.
+     *
+     * <p>Each square is split using the high 26 bits of the value: {@code v^2 = vh^2 + (v - vh)(v + vh)}.
+     * The squares of the high parts are exact, and so is the difference {@code hi^2 - sh^2} as the root is
+     * at most {@code sqrt(2)} times the larger value. The high parts cancel to about {@code 2^-23 s^2} and
+     * the other terms are of this size. So the rounding errors in the residual are below {@code 2^-20 s u},
+     * and the result is the closest double unless the root is that close to a midpoint.
+     *
+     * @param x Value.
+     * @param y Value.
+     * @param hi Magnitude bits of the larger argument.
+     * @param lo Magnitude bits of the smaller argument.
+     * @return sqrt(x^2 + y^2)
+     */
+    private static double hypotKernel(double x, double y, long hi, long lo) {
+        final double s = Math.sqrt(x * x + y * y);
+        final double a = Double.longBitsToDouble(hi);
+        final double b = Double.longBitsToDouble(lo);
+        final double ah = Double.longBitsToDouble(hi & HIGH26_MASK);
+        final double bh = Double.longBitsToDouble(lo & HIGH26_MASK);
+        final double sh = Double.longBitsToDouble(Double.doubleToRawLongBits(s) & HIGH26_MASK);
+        final double res = ((ah * ah - sh * sh) + bh * bh) +
+            (((a - ah) * (a + ah) + (b - bh) * (b + bh)) - (s - sh) * (s + sh));
+        final long sb = Double.doubleToRawLongBits(s);
+        final double u = Double.longBitsToDouble(sb & INF_BITS) * 0x1.0p-52;
+        final double t = s * u;
+        // s is a power of 2 when the mantissa is zero
+        final boolean p2 = (sb & MANTISSA_MASK) == 0;
+        final double ud = p2 ? u * 0.5 : u;
+        final double td = p2 ? t * 0.5 : t;
+        return s + ((res > t ? u : 0) - (res < -td ? ud : 0));
     }
 }
