@@ -39,6 +39,8 @@
     <exclude name="GenericsNaming" />
     <exclude name="OnlyOneReturn" />
     <exclude name="UseUnderscoresInNumericLiterals" />
+    <!-- Contradicts VariableDeclarationUsageDistance -->
+    <exclude name="LocalVariableDeclarationShouldBeAtStartOfBlock" />
     <exclude name="ShortClassName" />
     <!-- Constructors are added to avoid javadoc warnings on JDK 21 -->
     <exclude name="UnnecessaryConstructor" />

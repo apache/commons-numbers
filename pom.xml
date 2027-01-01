@@ -21,7 +21,7 @@
   <parent>
     <groupId>org.apache.commons</groupId>
     <artifactId>commons-parent</artifactId>
-    <version>105</version>
+    <version>109</version>
   </parent>
 
   <artifactId>commons-numbers-parent</artifactId>
@@ -454,6 +454,19 @@
   </reporting>
 
   <profiles>
+    <profile>
+      <!-- TODO: Remove when commons-parent uses SpotBugs 4.10.6.
+           SpotBugs 4.10.5 has false positives for IL_INFINITE_LOOP with floating-point comparisons.
+           See https://github.com/spotbugs/spotbugs/issues/4407.
+           Requires Java 11; commons-parent sets the version for Java 8. -->
+      <id>spotbugs-version</id>
+      <activation>
+        <jdk>[11,)</jdk>
+      </activation>
+      <properties>
+        <commons.spotbugs.impl.version>4.10.4</commons.spotbugs.impl.version>
+      </properties>
+    </profile>
     <profile>
       <!-- Override a parent property if the SVN site checkout should not be performed.
            This should activate for child modules. -->
