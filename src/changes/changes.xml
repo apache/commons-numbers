@@ -70,6 +70,9 @@ New features, updates and bug fixes.
         combinations is now documented as significantly increasing performance.
       </action>
       <action dev="aherbert" type="add" due-to="Alex Herbert" issue="NUMBERS-226">
+        "StandardMath": Add pow1p to compute (1 + x)^y with a real exponent.
+      </action>
+      <action dev="aherbert" type="add" due-to="Alex Herbert" issue="NUMBERS-226">
         New "commons-numbers-math" module. Adds "StandardMath" with functions
         performing standard numeric operations, such as those specified by ISO C23,
         including those not in java.lang.Math.

@@ -271,7 +271,13 @@ public class StandardMathTest {
         POWR(StandardMath::powr, "powr.csv", 0.505, 0.35),
         POWR_EXTREME(StandardMath::powr, "powr_extreme.csv", 0.505, 0.35),
         POWR_ONE(StandardMath::powr, "powr_one.csv", 0.505, 0.35),
-        POWR_OVERFLOW(StandardMath::powr, "powr_overflow.csv", 0.5, 0.05);
+        POWR_OVERFLOW(StandardMath::powr, "powr_overflow.csv", 0.5, 0.05),
+        POW1P(StandardMath::pow1p, "pow1p.csv", 0.505, 0.35),
+        POW1P_SMALL(StandardMath::pow1p, "pow1p_small.csv", 0.505, 0.35),
+        POW1P_SWITCH(StandardMath::pow1p, "pow1p_switch.csv", 0.505, 0.35),
+        POW1P_EXTREME(StandardMath::pow1p, "pow1p_extreme.csv", 0.505, 0.35),
+        POW1P_LARGE(StandardMath::pow1p, "pow1p_large.csv", 0.505, 0.35),
+        POW1P_OVERFLOW(StandardMath::pow1p, "pow1p_overflow.csv", 0.5, 0.05);
 
         /** The function. */
         private final DoubleBinaryOperator fun;
@@ -2443,6 +2449,200 @@ public class StandardMathTest {
                 assertEquals(Math.exp(n * Math.log1p(-x)), -x, n, fun, name);
             }
         }
+    }
+
+    @Test
+    void testPow1pSpecialValues() {
+        final DoubleBinaryOperator fun = StandardMath::pow1p;
+        final String name = "pow1p";
+        final double[] positive = {Double.MIN_VALUE, 0x1.0p-60, 0.5, 1, 2, 3, 0x1.0p53, Double.MAX_VALUE, inf};
+        for (final double y : positive) {
+            // x < -1 matches pow (here the sum is exact, or the rounding has no effect)
+            for (final double x : new double[] {-Math.nextUp(1.0), -1.5, -2, -3, -0x1.0p53, -Double.MAX_VALUE, -inf}) {
+                assertEquals(StandardMath.pow(1 + x, y), x, y, fun, name);
+                assertEquals(StandardMath.pow(1 + x, -y), x, -y, fun, name);
+                assertEquals(one, x, zero, fun, name);
+                assertEquals(one, x, -zero, fun, name);
+                assertEquals(nan, x, nan, fun, name);
+            }
+            assertEquals(zero, -one, y, fun, name);
+            assertEquals(inf, -one, -y, fun, name);
+            assertEquals(inf, inf, y, fun, name);
+            assertEquals(zero, inf, -y, fun, name);
+            for (final double z : new double[] {zero, -zero}) {
+                assertEquals(one, z, y, fun, name);
+                assertEquals(one, z, -y, fun, name);
+                assertEquals(one, y, z, fun, name);
+            }
+            // exponent is infinite
+            assertEquals(inf, y, inf, fun, name);
+            assertEquals(zero, y, -inf, fun, name);
+            if (y < 1) {
+                assertEquals(zero, -y, inf, fun, name);
+                assertEquals(inf, -y, -inf, fun, name);
+            }
+        }
+        // x < -1 requires integer exponent
+        assertEquals(one, -2, inf, fun, name);
+        assertEquals(one, -2, -inf, fun, name);
+        assertEquals(-one, -2, 3, fun, name);
+        assertEquals(one, -2, 4, fun, name);
+        assertEquals(nan, -2, 0.5, fun, name);
+        assertEquals(nan, -0x1.0p60, 2.5, fun, name);
+        assertEquals(-inf, -0x1.0p60, 101, fun, name);
+        assertEquals(-zero, -0x1.0p60, -101, fun, name);
+        assertEquals(inf, -0x1.0p60, 100, fun, name);
+        assertEquals(zero, -0x1.0p60, -100, fun, name);
+        assertEquals(1 - 0x1.8p54, -0x1.8p54, 1, fun, name);
+        // Integer exponents match compoundn
+        for (final double x : new double[] {-1, -0.5, -zero, zero, 0.5, inf, nan}) {
+            for (final long n : new long[] {0, 1, -1, 2, -2, 3, -3, 1L << 53, -(1L << 53), 1L << 62, Long.MIN_VALUE}) {
+                assertEquals(StandardMath.compoundn(x, n), x, n, fun, name);
+            }
+        }
+        for (final double na : NAN_VALUES) {
+            for (final double z : new double[] {zero, -zero}) {
+                assertEquals(one, na, z, fun, name);
+                assertEquals(one, z, na, fun, name);
+            }
+            for (final double y : new double[] {-one, one, -0.5, 0.5, inf, -inf, nan}) {
+                assertEquals(nan, na, y, fun, name);
+                assertEquals(nan, y, na, fun, name);
+            }
+        }
+    }
+
+    /**
+     * Test pow1p matches compoundn for an integer exponent, and pow when 1 + x is exact.
+     */
+    @Test
+    void testPow1pMatchesCompoundnAndPow() {
+        final SplittableRandom rng = new SplittableRandom(6723846287364L);
+        for (int i = 0; i < 100000; i++) {
+            final double u = rng.nextDouble();
+            // |n log(1 + x)| < 750
+            final double x = (rng.nextBoolean() ? 1 : -1) * Math.scalb(u, -rng.nextInt(50));
+            // The exponent is limited to 2^53 to be exact as a double
+            final double y = Math.min(0x1.0p53, 750 * rng.nextDouble() / Math.abs(Math.log1p(x)));
+            final long n = (long) y * (rng.nextBoolean() ? 1 : -1);
+            Assertions.assertEquals(StandardMath.compoundn(x, n), StandardMath.pow1p(x, n),
+                () -> "x=" + x + ", n=" + n);
+            // x < -1; the sum is exact
+            final double x2 = -1 - Math.scalb(1 + u, rng.nextInt(-50, 52));
+            final double y2 = rng.nextInt(-60, 60);
+            Assertions.assertEquals(StandardMath.pow(1 + x2, y2), StandardMath.pow1p(x2, y2),
+                () -> "x=" + x2 + ", y=" + y2);
+        }
+        // 1 + x is exact
+        for (final double z : new double[] {0x1.0p-40, 0.125, 0.5, 0.75, 1.5, 2, 3, 10, 0x1.0p40}) {
+            for (final double y : new double[] {-10.5, -1.5, -0.5, 0.25, 0.5, 2, 2.5, 7.25}) {
+                Assertions.assertEquals(StandardMath.pow(z, y), StandardMath.pow1p(z - 1, y),
+                    () -> "z=" + z + ", y=" + y);
+            }
+        }
+    }
+
+    /**
+     * Test pow1p with results that are exact, or a single rounding of an exact value.
+     */
+    @Test
+    void testPow1pExact() {
+        final DoubleBinaryOperator fun = StandardMath::pow1p;
+        final String name = "pow1p";
+        for (final double x : new double[] {Double.MIN_VALUE, 0x1.0p-54, 0x1.8p-53, 1e-5, 0.1, 0.9, 1e10,
+            Double.MAX_VALUE}) {
+            assertEquals(1 + x, x, 1, fun, name);
+            if (x < 1) {
+                assertEquals(1 - x, -x, 1, fun, name);
+            }
+        }
+        // 1 + x is a tie between two double values
+        for (int i = 1; i < 100; i++) {
+            final double x = 0x1.0p53 + i * (0x1.0p46 + 2);
+            assertEquals(1 + x, x, 1, fun, name);
+            assertEquals(1 - x, -x, 1, fun, name);
+        }
+        // (i^2 2^s)^(n/2) = i^n 2^(s n/2)
+        for (int i = 3; i < 50; i++) {
+            long p = i;
+            for (int n = 2; p * i < 1L << 53; n++) {
+                p *= i;
+                for (final int s : new int[] {0, 2, 10, 40, -2, -4, -10, -40}) {
+                    final double x = Math.scalb((double) (i * i), s) - 1;
+                    assertEquals(Math.scalb((double) p, s / 2 * n), x, n * 0.5, fun, name);
+                }
+            }
+        }
+        // Limits. Include the largest |x| that is used as the reduced argument of the logarithm.
+        final double small = Math.nextDown(0x1.fcp-10);
+        for (final double y : new double[] {0x1.0p64, 0x1.0p1000, Double.MAX_VALUE}) {
+            for (final double x : new double[] {0x1.0p-52, small, Math.nextUp(small), 0.5, Double.MAX_VALUE}) {
+                assertEquals(inf, x, y, fun, name);
+                assertEquals(zero, x, -y, fun, name);
+            }
+            for (final double x : new double[] {-0x1.0p-52, -small, -Math.nextUp(small), -0.5, -Math.nextDown(1.0)}) {
+                assertEquals(zero, x, y, fun, name);
+                assertEquals(inf, x, -y, fun, name);
+            }
+        }
+        for (final double x : new double[] {Double.MIN_VALUE, -Double.MIN_VALUE, -0.5, 0.5, Double.MAX_VALUE}) {
+            assertEquals(one, x, Double.MIN_VALUE, fun, name);
+            assertEquals(one, x, -Double.MIN_VALUE, fun, name);
+        }
+    }
+
+    /**
+     * Test pow1p is monotonic in x and y across the switches between methods:
+     * {@code x = -2^53}, {@code x = -1}, {@code |x| = 0x1.fcp-10} and {@code y = 1}.
+     */
+    @Test
+    void testPow1pMonotonic() {
+        for (final double a : new double[] {0.3, 2.5, 700.1, 0x1.0p31, 0x1.123456789p53, 0x1.0p60}) {
+            for (final double x : new double[] {0x1.0p-60, 0x1.0p-53, 0x1.0p-52, 0x1.fcp-10, 0.5}) {
+                assertIncreasing(z -> StandardMath.pow1p(z, a), x, 5000, name(a));
+                assertIncreasing(z -> -StandardMath.pow1p(z, -a), x, 5000, name(-a));
+                assertIncreasing(z -> -StandardMath.pow1p(-z, a), x, 5000, name(a));
+                assertIncreasing(z -> StandardMath.pow1p(-z, -a), x, 5000, name(-a));
+            }
+        }
+        for (final double x : new double[] {0x1.0p-60, 0x1.0p-30, 0x1.fbp-10, 0x1.fdp-10, 0.5, 3}) {
+            for (final double s : new double[] {0.1, 1, 100, 600}) {
+                final double y = s / Math.log1p(x);
+                assertIncreasing(z -> StandardMath.pow1p(x, z), y, 5000, "pow1p in y");
+                assertIncreasing(z -> -StandardMath.pow1p(x, -z), y, 5000, "pow1p in -y");
+            }
+        }
+        // x < -1 requires an integer y. The magnitude of 1 + x decreases to zero at x = -1.
+        for (final int n : new int[] {1, 2, 3, 4, 7, 18, 19}) {
+            final DoubleUnaryOperator f = z -> Math.abs(StandardMath.pow1p(-z, n));
+            final DoubleUnaryOperator g = z -> -Math.abs(StandardMath.pow1p(-z, -n));
+            assertIncreasing(f, 0x1.0p53, 5000, name(n));
+            assertIncreasing(g, 0x1.0p53, 5000, name(-n));
+            assertIncreasing(f, 1 + 5000 * 0x1.0p-52, 5000, name(n));
+            assertIncreasing(g, 1 + 5000 * 0x1.0p-52, 5000, name(-n));
+        }
+        for (final double a : new double[] {0.3, 1, 2, 2.5, 18.9}) {
+            assertIncreasing(z -> -StandardMath.pow1p(-z, a), 1 - 5000 * 0x1.0p-53, 5000, name(a));
+            assertIncreasing(z -> StandardMath.pow1p(-z, -a), 1 - 5000 * 0x1.0p-53, 5000, name(-a));
+        }
+        // y = 1 is the rounded sum
+        for (final double x : new double[] {0x1.0p-60, 0x1.23p-53, 0x1.fbp-10, 0x1.fdp-10, 0.1, 0.9}) {
+            assertIncreasing(z -> StandardMath.pow1p(x, z), 1, 5000, "pow1p in y");
+            assertIncreasing(z -> -StandardMath.pow1p(-x, z), 1, 5000, "pow1p in y");
+        }
+        for (final double x : new double[] {3.3, 1e10, 0x1.0p53 + 2, 1e300}) {
+            assertIncreasing(z -> StandardMath.pow1p(x, z), 1, 5000, "pow1p in y");
+        }
+    }
+
+    /**
+     * Create the name of a pow1p function with a fixed exponent.
+     *
+     * @param y Exponent
+     * @return the name
+     */
+    private static String name(double y) {
+        return "pow1p(x, " + y + ")";
     }
 
     @Test
