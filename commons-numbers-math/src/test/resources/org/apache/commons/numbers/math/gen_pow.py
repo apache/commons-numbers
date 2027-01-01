@@ -14,7 +14,7 @@
 # limitations under the License.
 
 
-"""Generate the pown, compoundn, rootn, powr and pow test resources (500 values each).
+"""Generate the pown, compoundn, rootn, powr, pow and pow1p test resources (500 values each).
 
 Usage: python -I gen_pow.py <output directory>
 """
@@ -58,6 +58,12 @@ def pow(x, y):
     return mpf(x) ** (int(y) if x < 0 else mpf(y))
 
 
+def pow1p(x, y):
+    if x < -1:
+        return (1 + mpf(x)) ** int(y)
+    return exp(mpf(y) * log1p(mpf(x)))
+
+
 def write(name, seed, function, desc, value, overflow=False):
     rng = random.Random(seed)
     with open(OUT + name, 'w') as f:
@@ -67,17 +73,19 @@ def write(name, seed, function, desc, value, overflow=False):
             f.write('# %s%s\n' % ('' if i else '%d random values: ' % N, d))
         f.write('# Values with a result that is %s are excluded.\n' % (
             'not within 4 ulp of 2^1024' if overflow else 'not finite and non-zero'))
-        v = 'y' if function in (powr, pow) else 'n'
+        v = 'y' if function in (powr, pow, pow1p) else 'n'
         f.write('# Columns: x, %s, %s(x, %s)\n' % (v, function.__name__, v))
         f.write('# Created using mpmath (%s) with gen_pow.py (seed %d):\n' % (__version__, seed))
         f.write('# mp.prec = 500\n')
         f.write('# x = mpf(x); print(f\'{x!r}, {%s}, {nstr(%s, 36)}\')\n' % (
             (v + '!r', 'x ** mpf(y)') if function in (powr, pow) else
+            (v + '!r', '(1 + x) ** int(y)' if name == 'pow1p_large.csv' else 'exp(y * log1p(x))')
+            if function is pow1p else
             (v, {pown: 'x ** n', compoundn: 'exp(n * log1p(x))', rootn: 'sign(x) * exp(log(abs(x)) / n)'}[function])))
         i = 0
         while i < N:
             x, n = value(rng, i)
-            if function is compoundn and x <= -1:
+            if (function is compoundn and x <= -1) or (function is pow1p and x == -1):
                 continue
             y = function(x, n)
             if abs(abs(y) - LIMIT) <= 4 * ULP if overflow else BOTTOM <= abs(y) < TOP:
@@ -259,3 +267,57 @@ write('compoundn_overflow.csv', 16, compoundn, [
     '|n| uniform in [2, 60], x = expm1(z / n) with z ~ log(2^1024).'], coverflow, True)
 write('powr_overflow.csv', 17, powr, [
     '|y| uniform in [1.05, 40], x = exp(z / y) with z ~ log(2^1024).'], roverflow, True)
+
+
+def p1general(r, i):
+    if i & 1:
+        return r.uniform(-1, 10), r.uniform(-20, 20)
+    return -r.random(), r.uniform(2, 1000)
+
+
+def p1small(r, i):
+    # x to the minimum value
+    x = sign(r) * 2 ** (r.uniform(-60, -9) if i & 1 else r.uniform(-1022, -60))
+    return x, sign(r) * min(2.0 ** 1023, 700 / abs(x)) * 2 ** r.uniform(-8, 0)
+
+
+def p1switch(r, i):
+    x = sign(r) * 2 ** r.uniform(-9.01, -8)
+    return x, sign(r) * 700 / abs(x) * r.uniform(0.5, 1)
+
+
+def p1extreme(r, i):
+    # 1 + x close to zero, or large x
+    x = 2 ** r.uniform(-53, 0) - 1 if r.random() < 0.5 else 2 ** r.uniform(0, 1023.9)
+    return x, (r.uniform(-708, 709.7) if i & 1 else r.uniform(-745, -708)) / math.log1p(x) if x else 1.5
+
+
+def p1overflow(r, i):
+    y = sign(r) * 2 ** (r.uniform(0.1, 9) if i & 1 else r.uniform(18.5, 60))
+    return float(expm1(z(r) / y)), y
+
+
+write('pow1p.csv', 19, pow1p, [
+    'x uniform in [-1, 10], y uniform in [-20, 20] (half);',
+    'x uniform in [-1, 0], y uniform in [2, 1000].'], p1general)
+write('pow1p_small.csv', 20, pow1p, [
+    '|x| = 2^u with u uniform in [-60, -9] (half) or [-1022, -60],',
+    '|y| = min(2^1023, 700 / |x|) * 2^v with v uniform in [-8, 0].'], p1small)
+write('pow1p_switch.csv', 21, pow1p, [
+    '|x| = 2^u with u uniform in [-9.01, -8], |y| = 700 / |x| * v with v uniform in [0.5, 1].',
+    'The rounding error of 1 + x has the largest effect for these arguments.'], p1switch)
+write('pow1p_extreme.csv', 22, pow1p, [
+    '1 + x = 2^u with u uniform in [-53, 0], or x = 2^u with u uniform in [0, 1023.9]; y = z / log1p(x)',
+    'with z uniform in [-708, 709.7] (half) or [-745, -708] (sub-normal results).'], p1extreme)
+write('pow1p_overflow.csv', 23, pow1p, [
+    '|y| = 2^u with u uniform in [0.1, 9] (half) or [18.5, 60], x = expm1(z / y) with z ~ log(2^1024).'], p1overflow, True)
+
+
+def p1large(r, i):
+    # The sum 1 + x is rounded
+    return sign(r) * 2 ** r.uniform(53, 58), float(sign(r) * r.randint(2, 19))
+
+
+write('pow1p_large.csv', 24, pow1p, [
+    '|x| = 2^u with u uniform in [53, 58], |y| an integer in [2, 19].',
+    'The rounding error of 1 + x can create an error of 19 ulp for these arguments.'], p1large)

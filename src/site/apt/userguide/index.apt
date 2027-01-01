@@ -1308,7 +1308,7 @@ Exponential | exp, exp2, exp10, expm1, exp2m1, exp10m1
 *---+---+
 Logarithm | log, log2, log10, log1p, log2p1, log10p1
 *---+---+
-Power | pow, powr, pown, compoundn, rootn
+Power | pow, powr, pow1p, pown, compoundn, rootn
 *---+---+
 Root | rsqrt, hypot
 *---+---+

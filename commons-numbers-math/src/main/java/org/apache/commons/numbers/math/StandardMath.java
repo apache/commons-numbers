@@ -862,6 +862,54 @@ public final class StandardMath {
     }
 
     /**
+     * Computes {@code 1+x} raised to the power {@code y}.
+     *
+     * <p>The special cases are those of {@link #pow(double, double) pow(z, y)} where {@code z} is the
+     * exact value of {@code 1 + x}. For example:
+     * <ul>
+     * <li>If {@code y} is ± 0, returns 1 for any {@code x}, even NaN.</li>
+     * <li>If {@code x} is ± 0, returns 1 for any {@code y}, even NaN.</li>
+     * <li>If {@code x} is -1, returns + ∞ for {@code y < 0}.</li>
+     * <li>If {@code x} is -1, returns + 0 for {@code y > 0}.</li>
+     * <li>If {@code x < -1} and finite, returns NaN for finite non-integer {@code y}.</li>
+     * </ul>
+     *
+     * <p>If {@code x >= -1} then the special cases for an integer {@code y} are the same as
+     * {@link #compoundn(double, long) compoundn(x, n)}. The {@code compoundn} method should be used if
+     * {@code n} is not exactly representable as a {@code double}. It returns NaN if {@code x < -1}.
+     *
+     * <p>The results are <strong>not</strong> the same as expressions using {@link Math}. The sum
+     * {@code 1 + x} may be rounded. As {@code x} approaches zero the rounding loses an increasing
+     * number of digits from {@code x}, until the sum is 1. The special cases are also different.
+     *
+     * <table border="1">
+     * <caption><strong>Example differences between pow1p and Math</strong></caption>
+     * <tr><th>x</th><th>y</th><th>pow1p(x, y)</th><th>Math.pow(1 + x, y)</th><th>Math.exp(y * Math.log1p(x))</th></tr>
+     * <tr><td>1E-20</td><td>1E20</td><td>2.72</td><td>1</td><td>2.72</td></tr>
+     * <tr><td>-2</td><td>3</td><td>-1</td><td>-1</td><td>NaN</td></tr>
+     * <tr><td>-2</td><td>+ ∞</td><td>1</td><td>NaN</td><td>NaN</td></tr>
+     * <tr><td>-1</td><td>0</td><td>1</td><td>1</td><td>NaN</td></tr>
+     * <tr><td>0</td><td>+ ∞</td><td>1</td><td>NaN</td><td>NaN</td></tr>
+     * <tr><td>+ ∞</td><td>0</td><td>1</td><td>1</td><td>NaN</td></tr>
+     * <tr><td>NaN</td><td>0</td><td>1</td><td>1</td><td>NaN</td></tr>
+     * </table>
+     *
+     * <p>The computed result is within 1 ulp of the exact result.
+     *
+     * <p>Note: The result is computed using the exact value of {@code x}. If {@code x} is the rounded
+     * result of an expression then the relative error of (1+x)<sup>y</sup> due to the rounding is
+     * magnified by {@code y}.
+     *
+     * @param x the base
+     * @param y the exponent
+     * @return (1+x)<sup>y</sup>
+     * @see #compoundn(double, long)
+     */
+    public static double pow1p(double x, double y) {
+        return LogExp.pow1p(x, y);
+    }
+
+    /**
      * Computes {@code x} raised to the n<sup>th</sup> power.
      *
      * <p>Special cases:

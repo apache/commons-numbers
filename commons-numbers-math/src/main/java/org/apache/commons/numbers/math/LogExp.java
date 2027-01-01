@@ -1440,7 +1440,7 @@ final class LogExp {
      * {@code r = x}. The table values for the interval that contains 1 are {@code c = 1} and {@code log(c) = 0}.
      *
      * @param x Argument
-     * @param n Exponent (an integer with magnitude up to 2^53)
+     * @param n Exponent (finite)
      * @return (1 + x)^n
      */
     private static double compoundnSmall(double x, double n) {
@@ -1451,6 +1451,73 @@ final class LogExp {
         final double e = (x - s) + u;
         final double r2 = x * x;
         return expProduct(s, e + (ul + x * r2 * logPoly(x, r2)), n);
+    }
+
+    /**
+     * Implementation of {@link StandardMath#pow1p(double, double)}.
+     *
+     * @param x the base
+     * @param y the exponent
+     * @return (1+x)<sup>y</sup>
+     */
+    static double pow1p(double x, double y) {
+        if (!(x > -1 && x < Double.POSITIVE_INFINITY && Math.abs(y) < Double.POSITIVE_INFINITY)) {
+            return pow1pSpecial(x, y);
+        }
+        // Rounded sum, used when y = 1
+        final double s = 1 + x;
+        if (y == 1) {
+            return s;
+        }
+        if (Math.abs(x) < COMPOUND_SMALL) {
+            return compoundnSmall(x, y);
+        }
+        // 1 + x = s + l (two-sum)
+        final double t = s - 1;
+        return powKernel(s, (1 - (s - t)) + (x - t), 0, y);
+    }
+
+    /**
+     * Computes {@code (1 + x)^y} for {@code x} not in (-1, inf), or {@code y} infinite or NaN.
+     *
+     * @param x Argument
+     * @param y Exponent
+     * @return (1 + x)^y
+     */
+    private static double pow1pSpecial(double x, double y) {
+        if (x < -1) {
+            return pow1pNegative(x, y);
+        }
+        if (x == 0 || y == 0) {
+            return 1;
+        }
+        if (x != x || y != y) {
+            return Double.NaN;
+        }
+        // 1 + x is 0 or infinite; or y is infinite.
+        // The sum is not used as it is rounded to 1 when x is small.
+        return x > 0 == y > 0 ? Double.POSITIVE_INFINITY : 0;
+    }
+
+    /**
+     * Computes {@code (1 + x)^y} for {@code x < -1}.
+     *
+     * @param x Argument
+     * @param y Exponent
+     * @return (1 + x)^y
+     */
+    private static double pow1pNegative(double x, double y) {
+        final double s = 1 + x;
+        if (x >= -0x1.0p53 || x == Double.NEGATIVE_INFINITY || !(Math.abs(y) < Double.POSITIVE_INFINITY) || y == 1) {
+            // 1 + x is exact, or the rounding of the sum has no effect
+            return pow(s, y);
+        }
+        if (y != Math.floor(y)) {
+            return Double.NaN;
+        }
+        // |1 + x| = -s + l (fast-two-sum)
+        final double r = powKernel(-s, (s - x) - 1, 0, y);
+        return isOddInteger(y) ? -r : r;
     }
 
     /**
