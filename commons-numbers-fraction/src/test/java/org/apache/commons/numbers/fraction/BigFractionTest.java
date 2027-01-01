@@ -928,7 +928,7 @@ class BigFractionTest {
             "5",
             "-3",
             "-3",
-            "2147,483,647 / 2,147,483,648", //over largest int value
+            "2,147,483,647 / 2,147,483,648", //over largest int value
             "9,223,372,036,854,775,807 / 9,223,372,036,854,775,808" //over largest long value
         };
         final BigFraction[] fractions = {
@@ -961,6 +961,16 @@ class BigFractionTest {
         Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("1 / z"));
         Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("1 / --2"));
         Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("x"));
+        // Thousands separators are accepted only in proper digit groups;
+        // a misplaced comma must not silently change the value.
+        Assertions.assertEquals(BigFraction.of(1000), BigFraction.parse("1,000"));
+        Assertions.assertEquals(BigFraction.of(-1, 2), BigFraction.parse("-1,000 / 2,000"));
+        Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("1 / 2,3"));
+        Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse(",1"));
+        Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("1,"));
+        Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("-,1"));
+        Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("12,34"));
+        Assertions.assertThrows(NumberFormatException.class, () -> BigFraction.parse("1,,000"));
     }
 
     @Test

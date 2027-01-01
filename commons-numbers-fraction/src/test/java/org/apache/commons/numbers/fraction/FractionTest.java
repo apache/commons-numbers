@@ -815,6 +815,16 @@ class FractionTest {
         Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("1 / z"));
         Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("1 / --2"));
         Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("x"));
+        // Thousands separators are accepted only in proper digit groups;
+        // a misplaced comma must not silently change the value.
+        Assertions.assertEquals(Fraction.of(1000), Fraction.parse("1,000"));
+        Assertions.assertEquals(Fraction.of(-1, 2), Fraction.parse("-1,000 / 2,000"));
+        Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("1 / 2,3"));
+        Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse(",1"));
+        Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("1,"));
+        Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("-,1"));
+        Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("12,34"));
+        Assertions.assertThrows(NumberFormatException.class, () -> Fraction.parse("1,,000"));
     }
 
     @Test
