@@ -344,10 +344,8 @@ public final class Combinations implements Iterable<int[]> {
                 return 0;
             }
 
-            final int[] c1s = Arrays.copyOf(c1, k);
-            final int[] c2s = Arrays.copyOf(c2, k);
-            Arrays.sort(c1s);
-            Arrays.sort(c2s);
+            final int[] c1s = sorted(c1);
+            final int[] c2s = sorted(c2);
 
             checkRange(c1s);
             checkRange(c2s);
@@ -359,6 +357,27 @@ public final class Combinations implements Iterable<int[]> {
                 }
             }
             return 0;
+        }
+
+        /**
+         * Return a sorted array. The array is not modified; a clone is returned
+         * if the array is not sorted.
+         *
+         * @param a array (must have non-zero length)
+         * @return sorted array
+         */
+        private static int[] sorted(int[] a) {
+            int p = a[0];
+            for (int i = 1; i < a.length; i++) {
+                int q = a[i];
+                if (q < p) {
+                    final int[] c1 = a.clone();
+                    Arrays.sort(c1);
+                    return c1;
+                }
+                p = q;
+            }
+            return a;
         }
 
         /**
