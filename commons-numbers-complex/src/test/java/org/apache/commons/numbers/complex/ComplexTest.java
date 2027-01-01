@@ -1517,6 +1517,23 @@ class ComplexTest {
     }
 
     /**
+     * Test the magnitude of the root is exact when it can be represented. The first root of a
+     * positive real number is real.
+     */
+    @Test
+    void testNthRootExactMagnitude() {
+        for (int x = 1; x <= 20; x++) {
+            long power = x;
+            // Limit x^n to an exact double
+            for (int n = 1; n <= 52 && power <= 1L << 53; n++) {
+                Assertions.assertEquals(Complex.ofCartesian(x, 0), Complex.ofCartesian(power, 0).nthRoot(n).get(0));
+                Assertions.assertEquals(1.0 / x, Complex.ofCartesian(power, 0).nthRoot(-n).get(0).getReal());
+                power *= x;
+            }
+        }
+    }
+
+    /**
      * Test: computing <b>third roots</b> of z.
      *
      * <pre>

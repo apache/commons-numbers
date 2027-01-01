@@ -21,6 +21,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoubleUnaryOperator;
+import org.apache.commons.numbers.math.StandardMath;
 
 /**
  * Cartesian representation of a complex number. The complex number is expressed
@@ -197,27 +198,6 @@ public final class Complex implements Serializable  {
      * To be used in overflow/underflow safe products of e^m to approximate e^x where {@code x > m}.
      */
     private static final double EXP_M = Math.exp(SAFE_EXP);
-
-    /** Bits of positive infinity. This is also the mask to extract the exponent of a double. */
-    private static final long INF_BITS = Double.doubleToRawLongBits(Double.POSITIVE_INFINITY);
-    /** Bits of the minimum normal value. */
-    private static final long MIN_NORMAL_BITS = Double.doubleToRawLongBits(Double.MIN_NORMAL);
-    /** Mask to extract the sign, exponent and high 26 bits of the significand of a double. */
-    private static final long HIGH26_MASK = 0xffff_ffff_f800_0000L;
-    /**
-     * hypot: difference of the magnitude bits for the early return of the larger magnitude. A
-     * difference of at least 27 * 2^52 is a ratio of at least 2^27: the larger magnitude is the
-     * correctly rounded result as {@code (lo / hi)^2 / 2 < 2^-54}.
-     */
-    private static final long HYPOT_GAP = 27L << 52;
-    /**
-     * hypot hot path: lower bound on the smaller magnitude (2^-450). All terms of the residual are
-     * zero or a normal number: they are multiples of the square of the least significant bit, which
-     * is at least 2^-1004.
-     */
-    private static final long HYPOT_LOW = Double.doubleToRawLongBits(0x1.0p-450);
-    /** hypot hot path: upper bound on the larger magnitude (2^500); the sum of squares cannot overflow. */
-    private static final long HYPOT_HIGH = Double.doubleToRawLongBits(0x1.0p500);
 
     /** Serializable version identifier. */
     private static final long serialVersionUID = 20180201L;
@@ -552,9 +532,7 @@ public final class Complex implements Serializable  {
      * @return The absolute value.
      */
     private static double abs(double real, double imaginary) {
-        // Specialised implementation of hypot.
-        // See NUMBERS-143
-        return hypot(real, imaginary);
+        return StandardMath.hypot(real, imaginary);
     }
 
     /**
@@ -3021,20 +2999,6 @@ public final class Complex implements Serializable  {
     }
 
     /**
-     * Compute the round-off from the square of a number.
-     *
-     * @param a Value.
-     * @param square Square of the number.
-     * @return the round-off
-     * @see #splitHigh(double)
-     * @see #squareLow(double, double, double)
-     */
-    private static double squareLow(double a, double square) {
-        final double high = splitHigh(a);
-        return squareLow(a - high, high, square);
-    }
-
-    /**
      * Compute the round-off from the sum of two numbers {@code a} and {@code b} using
      * Dekker's two-sum algorithm. The values are required to be ordered by magnitude:
      * {@code |a| >= |b|}.
@@ -3182,8 +3146,8 @@ public final class Complex implements Serializable  {
 
         final List<Complex> result = new ArrayList<>();
 
-        // nth root of abs -- faster / more accurate to use a solver here?
-        final double nthRootOfAbs = Math.pow(abs(), 1.0 / n);
+        // nth root of abs
+        final double nthRootOfAbs = StandardMath.rootn(abs(), n);
 
         // Compute nth roots of complex number with k = 0, 1, ... n-1
         final double nthPhi = arg() / n;
@@ -3493,163 +3457,5 @@ public final class Complex implements Serializable  {
      */
     private static boolean inRegion(double x, double y, double min, double max) {
         return x < max && x > min && y < max && y > min;
-    }
-
-    /**
-     * Returns {@code sqrt(x^2 + y^2)} without intermediate overflow or underflow.
-     *
-     * <p>Special cases:
-     * <ul>
-     * <li>If either argument is infinite, then the result is positive infinity.</li>
-     * <li>If either argument is NaN and neither argument is infinite, then the result is NaN.</li>
-     * </ul>
-     *
-     * <p>The computed result is expected to be within 1 ulp of the exact result.
-     *
-     * <p>This method does not call {@link Math#hypot(double, double)}. That method is slow before
-     * Java 9 as it is a native function.
-     *
-     * <p>Note: This method, and the methods it calls, are a copy of the implementation of {@code hypot}
-     * in {@code o.a.c.numbers.math.StandardMath}. This avoids a dependency for a single function.
-     * The tests require that the results are identical.
-     *
-     * @param x Value x
-     * @param y Value y
-     * @return sqrt(x^2 + y^2)
-     */
-    private static double hypot(double x, double y) {
-        final long ax = Double.doubleToRawLongBits(x) & UNSIGN_MASK;
-        final long ay = Double.doubleToRawLongBits(y) & UNSIGN_MASK;
-        final long hi = Math.max(ax, ay);
-        final long lo = Math.min(ax, ay);
-        // The larger magnitude is the result for a large exponent gap. This includes a finite
-        // value with infinite or NaN (the result is the non-finite value) but not NaN with infinity.
-        if (hi - lo >= HYPOT_GAP) {
-            return Double.longBitsToDouble(hi);
-        }
-        // Single test for: smaller magnitude < 2^-450 (including zero), larger magnitude >= 2^500
-        // (including infinite and NaN)
-        if (((lo - HYPOT_LOW) | (HYPOT_HIGH - 1 - hi)) < 0) {
-            return hypotCold(hi, lo);
-        }
-        return hypotKernel(x, y, hi, lo);
-    }
-
-    /**
-     * Computes hypot for the cold path: NaN, zero or infinite arguments, or arguments that require
-     * scaling. The difference of the magnitude bits must be below {@link #HYPOT_GAP}.
-     *
-     * @param hi Magnitude bits of the larger argument.
-     * @param lo Magnitude bits of the smaller argument.
-     * @return sqrt(x^2 + y^2)
-     */
-    private static double hypotCold(long hi, long lo) {
-        if (hi >= INF_BITS) {
-            // NaN or infinite: infinity takes precedence over NaN
-            return hi == INF_BITS || lo == INF_BITS ? Double.POSITIVE_INFINITY : Double.NaN;
-        }
-        if (lo == 0) {
-            return Double.longBitsToDouble(hi);
-        }
-        if (hi >= HYPOT_HIGH) {
-            // lo > hi 2^-27 >= 2^473: the values scaled by 2^-600 are normal
-            return hypotKernel(Double.longBitsToDouble(hi) * 0x1.0p-600,
-                               Double.longBitsToDouble(lo) * 0x1.0p-600) * 0x1.0p600;
-        }
-        // lo < 2^-450 and hi < 2^-423: scale up by 2^600 (exact).
-        // A sub-normal is scaled from its significand bits so no operation has a sub-normal operand.
-        // All scaled values are multiples of 2^-474 so the low parts of the squares are exact.
-        final double a = scaleUp(hi);
-        final double b = scaleUp(lo);
-        if (hi >= MIN_NORMAL_BITS) {
-            // The result >= hi is normal: the rescale is exact
-            return hypotKernel(a, b) * 0x1.0p-600;
-        }
-        // Possible sub-normal result: round the root once to a multiple of 2^-474 (the scaled
-        // MIN_VALUE). The root is s + e with e = res / (2s). The root is below sqrt(2) 2^-1022:
-        // the grid of 2^-1074 is also the spacing of the first normal binade, so the rounded
-        // multiple m of 2^-1074 is the bits of the result, sub-normal or normal.
-        final double aa = a * a;
-        final double bb = b * b;
-        final double r = aa + bb;
-        final double s = Math.sqrt(r);
-        final double c = r - aa;
-        final double low = ((aa - (r - c)) + (bb - c)) + (squareLow(a, aa) + squareLow(b, bb));
-        final double ss = s * s;
-        final double res = ((r - ss) - squareLow(s, ss)) + low;
-        // In units of 2^-474: q = s 2^474 < 2^53 (exact). s is within 1.25 ulp of the root,
-        // and 1 ulp of s is at most 1 unit: the rounding offset from floor(q) is in [-1, 2].
-        // There are no exact ties: (2m + 1)^2 2^-950 is not a sum of squares of multiples of 2^-474.
-        final double q = s * 0x1.0p474;
-        final double fq = Math.floor(q);
-        final double frac = (q - fq) + res / (2 * s) * 0x1.0p474;
-        return Double.longBitsToDouble((long) fq + (long) Math.floor(frac + 0.5));
-    }
-
-    /**
-     * Scales the magnitude bits of a finite value below 2^-423 up by 2^600. A sub-normal value is
-     * scaled from its significand bits.
-     *
-     * @param bits Magnitude bits.
-     * @return the scaled value
-     */
-    private static double scaleUp(long bits) {
-        return bits < MIN_NORMAL_BITS ? bits * 0x1.0p-474 : Double.longBitsToDouble(bits) * 0x1.0p600;
-    }
-
-    /**
-     * Computes {@code sqrt(x^2 + y^2)} for non-negative {@code x >= y}.
-     *
-     * @param x Larger value.
-     * @param y Smaller value.
-     * @return sqrt(x^2 + y^2)
-     * @see #hypotKernel(double, double, long, long)
-     */
-    private static double hypotKernel(double x, double y) {
-        return hypotKernel(x, y, Double.doubleToRawLongBits(x), Double.doubleToRawLongBits(y));
-    }
-
-    /**
-     * Computes {@code sqrt(x^2 + y^2)}. The magnitudes must be at least 2^-459 (or multiples of 2^-511)
-     * so the terms of the residual do not underflow, and the sum of squares must not overflow.
-     *
-     * <p>The values {@code x} and {@code y} have any sign and order. The bits are those of their
-     * magnitudes with the larger first. The caller has both; the first estimate of the root uses the
-     * values and does not wait for the bits.
-     *
-     * <p>The result {@code s} from the rounded sum is within 1.25 ulp of the root. It is corrected by
-     * one ulp using the residual {@code res = x^2 + y^2 - s^2}: the root is above the midpoint
-     * {@code s + u/2} when {@code res > s u}, approximately (u = ulp(s)). Below a power of 2 the
-     * spacing of doubles is {@code u/2} and the correction downwards uses half the step.
-     *
-     * <p>Each square is split using the high 26 bits of the value: {@code v^2 = vh^2 + (v - vh)(v + vh)}.
-     * The squares of the high parts are exact, and so is the difference {@code hi^2 - sh^2} as the root is
-     * at most {@code sqrt(2)} times the larger value. The high parts cancel to about {@code 2^-23 s^2} and
-     * the other terms are of this size. So the rounding errors in the residual are below {@code 2^-20 s u},
-     * and the result is the closest double unless the root is that close to a midpoint.
-     *
-     * @param x Value.
-     * @param y Value.
-     * @param hi Magnitude bits of the larger argument.
-     * @param lo Magnitude bits of the smaller argument.
-     * @return sqrt(x^2 + y^2)
-     */
-    private static double hypotKernel(double x, double y, long hi, long lo) {
-        final double s = Math.sqrt(x * x + y * y);
-        final double a = Double.longBitsToDouble(hi);
-        final double b = Double.longBitsToDouble(lo);
-        final double ah = Double.longBitsToDouble(hi & HIGH26_MASK);
-        final double bh = Double.longBitsToDouble(lo & HIGH26_MASK);
-        final double sh = Double.longBitsToDouble(Double.doubleToRawLongBits(s) & HIGH26_MASK);
-        final double res = ((ah * ah - sh * sh) + bh * bh) +
-            (((a - ah) * (a + ah) + (b - bh) * (b + bh)) - (s - sh) * (s + sh));
-        final long sb = Double.doubleToRawLongBits(s);
-        final double u = Double.longBitsToDouble(sb & INF_BITS) * 0x1.0p-52;
-        final double t = s * u;
-        // s is a power of 2 when the mantissa is zero
-        final boolean p2 = (sb & MANTISSA_MASK) == 0;
-        final double ud = p2 ? u * 0.5 : u;
-        final double td = p2 ? t * 0.5 : t;
-        return s + ((res > t ? u : 0) - (res < -td ? ud : 0));
     }
 }

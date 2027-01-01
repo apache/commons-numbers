@@ -46,13 +46,12 @@
   <dependencies>
     <dependency>
       <groupId>org.apache.commons</groupId>
-      <artifactId>commons-numbers-core</artifactId>
-      <scope>test</scope>
+      <artifactId>commons-numbers-math</artifactId>
     </dependency>
 
     <dependency>
       <groupId>org.apache.commons</groupId>
-      <artifactId>commons-numbers-math</artifactId>
+      <artifactId>commons-numbers-core</artifactId>
       <scope>test</scope>
     </dependency>
 
