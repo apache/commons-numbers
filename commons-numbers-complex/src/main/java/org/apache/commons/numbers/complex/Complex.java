@@ -317,6 +317,53 @@ public final class Complex implements Serializable  {
     }
 
     /**
+     * Create a complex number given the modulus {@code rho} ("r") and the argument {@code theta}
+     * ("theta") divided by pi.
+     * The argument is an angle in units of half turns.
+     *
+     * \[ z = \rho \left( \cos(\pi \theta) + i \sin(\pi \theta) \right) \]
+     *
+     * <p>Requires that {@code rho} is non-negative and non-NaN and {@code theta} is finite;
+     * otherwise returns a complex with NaN real and imaginary parts. A {@code rho} value of
+     * {@code -0.0} is considered negative and an invalid modulus.
+     *
+     * <p>The reduction of {@code theta} to a single turn is exact. The result has a zero part
+     * when {@code theta} is a multiple of 0.5, for example:</p>
+     *
+     * <ul>
+     * <li>{@code ofPolarPi(}\( 1 \){@code , }\( 0.5 \){@code ) = }\( 0 + i 1 \)</li>
+     * <li>{@code ofPolarPi(}\( 1 \){@code , }\( 1 \){@code ) = }\( -1 + i 0 \)</li>
+     * </ul>
+     *
+     * <p>If {@code rho} is infinite then the resulting parts may be infinite or NaN
+     * following the rules for double arithmetic, for example:</p>
+     *
+     * <ul>
+     * <li>{@code ofPolarPi(}\( \infty \){@code , }\( 0.25 \){@code ) = }\( \infty + i \infty \)</li>
+     * <li>{@code ofPolarPi(}\( \infty \){@code , }\( 0.5 \){@code ) = }\( \text{NaN} + i \infty \)</li>
+     * </ul>
+     *
+     * <p>If the angle is in radians use {@link #ofPolar(double, double)}. This avoids
+     * the rounding error of a division by pi.
+     *
+     * @param rho The modulus of the complex number.
+     * @param theta The argument of the complex number, divided by pi.
+     * @return {@code Complex} number.
+     * @see #ofPolar(double, double)
+     * @see #argPi()
+     * @since 1.4
+     */
+    public static Complex ofPolarPi(double rho, double theta) {
+        // Require finite theta and non-negative, non-nan rho
+        if (!Double.isFinite(theta) || negative(rho) || Double.isNaN(rho)) {
+            return NAN;
+        }
+        final double x = rho * StandardMath.cospi(theta);
+        final double y = rho * StandardMath.sinpi(theta);
+        return new Complex(x, y);
+    }
+
+    /**
      * Create a complex cis number. This is also known as the complex exponential:
      *
      * \[ \text{cis}(x) = e^{ix} = \cos(x) + i \sin(x) \]
@@ -327,6 +374,27 @@ public final class Complex implements Serializable  {
      */
     public static Complex ofCis(double x) {
         return new Complex(Math.cos(x), Math.sin(x));
+    }
+
+    /**
+     * Create a complex cis number given the argument divided by pi.
+     * The argument is an angle in units of half turns.
+     *
+     * \[ \text{cis}(\pi x) = e^{i \pi x} = \cos(\pi x) + i \sin(\pi x) \]
+     *
+     * <p>The reduction of {@code x} to a single turn is exact. The result has a zero part
+     * when {@code x} is a multiple of 0.5.
+     *
+     * <p>If the angle is in radians use {@link #ofCis(double)}. This avoids
+     * the rounding error of a division by pi.
+     *
+     * @param x {@code double} to build the cis number, divided by pi.
+     * @return {@code Complex} cis number.
+     * @see #ofCis(double)
+     * @since 1.4
+     */
+    public static Complex ofCisPi(double x) {
+        return new Complex(StandardMath.cospi(x), StandardMath.sinpi(x));
     }
 
     /**
@@ -540,9 +608,10 @@ public final class Complex implements Serializable  {
      *
      * <p>The argument is the angle phi between the positive real axis and
      * the point representing this number in the complex plane.
-     * The value returned is between \( -\pi \) (not inclusive)
-     * and \( \pi \) (inclusive), with negative values returned for numbers with
-     * negative imaginary parts.
+     * The value returned is between \( -\pi \) and \( \pi \) (inclusive), with negative
+     * values returned for numbers with negative imaginary parts. The sign of a zero imaginary
+     * part is used: if the real part is negative the result is \( \pi \) for an imaginary part
+     * of {@code 0.0} and \( -\pi \) for {@code -0.0}.
      *
      * <p>If either real or imaginary part (or both) is NaN, then the result is NaN.
      * Infinite parts are handled as {@linkplain Math#atan2} handles them,
@@ -561,6 +630,27 @@ public final class Complex implements Serializable  {
     public double arg() {
         // Delegate
         return Math.atan2(imaginary, real);
+    }
+
+    /**
+     * Returns the argument of this complex number divided by pi.
+     * The argument is an angle in units of half turns.
+     *
+     * <p>The value returned is between -1 and 1 (inclusive), with negative
+     * values returned for numbers with negative imaginary parts. The sign of a zero imaginary
+     * part is used: if the real part is negative the result is 1 for an imaginary part
+     * of {@code 0.0} and -1 for {@code -0.0}.
+     *
+     * <p>The special cases are the same as {@link #arg()}. The result is exact for a number on
+     * the real or imaginary axis. If either part is infinite the result is a multiple of 0.25.
+     *
+     * @return The argument of this complex number, divided by pi.
+     * @see #arg()
+     * @see #ofPolarPi(double, double)
+     * @since 1.4
+     */
+    public double argPi() {
+        return StandardMath.atan2pi(imaginary, real);
     }
 
     /**
@@ -3150,15 +3240,16 @@ public final class Complex implements Serializable  {
         final double nthRootOfAbs = StandardMath.rootn(abs(), n);
 
         // Compute nth roots of complex number with k = 0, 1, ... n-1
-        final double nthPhi = arg() / n;
-        final double slice = 2 * Math.PI / n;
-        double innerPart = nthPhi;
-        for (int k = 0; k < Math.abs(n); k++) {
-            // inner part
-            final double realPart = nthRootOfAbs *  Math.cos(innerPart);
-            final double imaginaryPart = nthRootOfAbs *  Math.sin(innerPart);
+        final int m = Math.abs(n);
+        final double argPi = argPi();
+        for (int k = 0; k < m; k++) {
+            // The angle in half turns. Use the equivalent of k in (-m/2, m/2] to minimise
+            // the magnitude. This limits the rounding error and roots k and m-k use opposite offsets.
+            final int i = k <= m >> 1 ? k : k - m;
+            final double theta = (argPi + 2.0 * i) / n;
+            final double realPart = nthRootOfAbs * StandardMath.cospi(theta);
+            final double imaginaryPart = nthRootOfAbs * StandardMath.sinpi(theta);
             result.add(ofCartesian(realPart, imaginaryPart));
-            innerPart += slice;
         }
 
         return result;

@@ -391,6 +391,23 @@ double theta = Math.PI / 2;
 Complex c2 = Complex.ofPolar(rho, theta);
 +------------------------------------------+
 
+  Polar coordinates can use an angle divided by \( \pi \), i.e. in units of half turns. The result is
+  exact for quarter turns, where an angle in radians is subject to the rounding of \( \pi \):
+
++------------------------------------------+
+Complex c1 = Complex.ofPolarPi(2, 0.5);
+// c1 == 0 + 2i
+
+Complex c2 = Complex.ofCisPi(1);
+// c2 == -1 + 0i
+
+double angle = c1.argPi();
+// angle == 0.5
+
+List<Complex> roots = Complex.ofCartesian(1, 0).nthRoot(4);
+// roots == 1, i, -1, -i
++------------------------------------------+
+
   Arithmetic operations, elementary functions and trigonometric functions are provided that return
   new instances of <<<Complex>>> or primitive data types:
 

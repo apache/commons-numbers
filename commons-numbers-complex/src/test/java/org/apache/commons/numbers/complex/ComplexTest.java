@@ -24,6 +24,7 @@ import java.util.function.BiFunction;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
 
+import org.apache.commons.numbers.math.StandardMath;
 import org.apache.commons.rng.UniformRandomProvider;
 import org.apache.commons.rng.simple.RandomSource;
 import org.junit.jupiter.api.Assertions;
@@ -178,11 +179,119 @@ class ComplexTest {
     }
 
     @Test
+    void testPolarPiConstructor() {
+        final double r = 98765;
+        final double theta = 0.12345;
+        final Complex z = Complex.ofPolarPi(r, theta);
+        Assertions.assertEquals(r * StandardMath.cospi(theta), z.getReal());
+        Assertions.assertEquals(r * StandardMath.sinpi(theta), z.getImaginary());
+        // Compare to radians
+        final Complex y = Complex.ofPolar(r, theta * pi);
+        Assertions.assertEquals(y.getReal(), z.getReal(), r * 0x1p-51);
+        Assertions.assertEquals(y.getImaginary(), z.getImaginary(), r * 0x1p-51);
+
+        // Quarter turns are exact for any number of whole turns
+        for (final double turns : new double[] {0, 2, -2, 1234, 0x1p51}) {
+            assertEqualsNumerically(2, 0, Complex.ofPolarPi(2, turns));
+            assertEqualsNumerically(0, 2, Complex.ofPolarPi(2, turns + 0.5));
+            assertEqualsNumerically(-2, 0, Complex.ofPolarPi(2, turns + 1));
+            assertEqualsNumerically(0, -2, Complex.ofPolarPi(2, turns + 1.5));
+        }
+
+        // Edge cases
+        // Non-finite theta
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(1, -inf));
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(1, inf));
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(1, nan));
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(inf, nan));
+        // negative or NaN rho
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(-inf, 1));
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(-0.0, 1));
+        Assertions.assertEquals(NAN, Complex.ofPolarPi(nan, 1));
+        // Construction from zero or infinity has values left to double arithmetic
+        Assertions.assertEquals(Complex.ofCartesian(0.0, 0.0), Complex.ofPolarPi(0.0, 0.0));
+        Assertions.assertEquals(Complex.ofCartesian(inf, inf), Complex.ofPolarPi(inf, 0.25));
+        Assertions.assertEquals(Complex.ofCartesian(nan, inf), Complex.ofPolarPi(inf, 0.5));
+    }
+
+    /**
+     * Assert the parts are numerically equal. The sign of zero is ignored.
+     */
+    private static void assertEqualsNumerically(double re, double im, Complex z) {
+        Assertions.assertTrue(re == z.getReal() && im == z.getImaginary(),
+            () -> String.format("Expected (%s, %s) but was %s", re, im, z));
+    }
+
+    @Test
     void testCisConstructor() {
         final double x = 0.12345;
         final Complex z = Complex.ofCis(x);
         Assertions.assertEquals(Math.cos(x), z.getReal());
         Assertions.assertEquals(Math.sin(x), z.getImaginary());
+    }
+
+    @Test
+    void testCisPiConstructor() {
+        for (final double x : new double[] {0.12345, -0.75, 3.25, 1e10 + 0.125}) {
+            final Complex z = Complex.ofCisPi(x);
+            Assertions.assertEquals(StandardMath.cospi(x), z.getReal());
+            Assertions.assertEquals(StandardMath.sinpi(x), z.getImaginary());
+            Assertions.assertEquals(Complex.ofPolarPi(1, x), z);
+        }
+        assertEqualsNumerically(1, 0, Complex.ofCisPi(0));
+        assertEqualsNumerically(0, 1, Complex.ofCisPi(0.5));
+        assertEqualsNumerically(-1, 0, Complex.ofCisPi(1));
+        assertEqualsNumerically(0, -1, Complex.ofCisPi(-0.5));
+        for (final double x : new double[] {nan, inf, -inf}) {
+            Assertions.assertEquals(NAN, Complex.ofCisPi(x));
+        }
+    }
+
+    @Test
+    void testArgPi() {
+        // All combinations of signed zero, finite and infinite parts.
+        // The result of arg is a multiple of pi/4 (or NaN).
+        final double[] parts = {-inf, -1, -0.0, 0.0, 1, inf, nan};
+        for (final double x : parts) {
+            for (final double y : parts) {
+                final Complex z = Complex.ofCartesian(x, y);
+                final double expected = Math.rint(z.arg() / pi * 4) / 4;
+                Assertions.assertEquals(expected, z.argPi(), () -> z.toString());
+            }
+        }
+    }
+
+    /**
+     * Test the sign of a zero imaginary part is used for the argument of a real number.
+     */
+    @Test
+    void testArgSignedZeroImaginary() {
+        for (final double x : new double[] {-0.0, -Double.MIN_VALUE, -1, -Double.MAX_VALUE, -inf}) {
+            Assertions.assertEquals(pi, Complex.ofCartesian(x, 0.0).arg());
+            Assertions.assertEquals(-pi, Complex.ofCartesian(x, -0.0).arg());
+            Assertions.assertEquals(1.0, Complex.ofCartesian(x, 0.0).argPi());
+            Assertions.assertEquals(-1.0, Complex.ofCartesian(x, -0.0).argPi());
+        }
+        for (final double x : new double[] {0.0, Double.MIN_VALUE, 1, Double.MAX_VALUE, inf}) {
+            Assertions.assertEquals(0.0, Complex.ofCartesian(x, 0.0).arg());
+            Assertions.assertEquals(-0.0, Complex.ofCartesian(x, -0.0).arg());
+            Assertions.assertEquals(0.0, Complex.ofCartesian(x, 0.0).argPi());
+            Assertions.assertEquals(-0.0, Complex.ofCartesian(x, -0.0).argPi());
+        }
+    }
+
+    @Test
+    void testPolarPiAbsArgPi() {
+        final UniformRandomProvider rng = RandomSource.SPLIT_MIX_64.create(678678638L);
+        for (int i = 0; i < 100; i++) {
+            final double rho = rng.nextDouble();
+            // Range (-1, 1]: lower exclusive, upper inclusive
+            final double theta = 1 - rng.nextDouble() * 2;
+            final Complex z = Complex.ofPolarPi(rho, theta);
+            Assertions.assertEquals(rho, z.abs(), 2 * Math.ulp(rho));
+            Assertions.assertEquals(theta, z.argPi(), 0x1p-52);
+            Assertions.assertEquals(z.arg(), z.argPi() * pi, 0x1p-50);
+        }
     }
 
     /**
@@ -1529,6 +1638,39 @@ class ComplexTest {
                 Assertions.assertEquals(Complex.ofCartesian(x, 0), Complex.ofCartesian(power, 0).nthRoot(n).get(0));
                 Assertions.assertEquals(1.0 / x, Complex.ofCartesian(power, 0).nthRoot(-n).get(0).getReal());
                 power *= x;
+            }
+        }
+    }
+
+    /**
+     * Test roots on the axes are exact. Roots of a positive real number are conjugate pairs.
+     */
+    @Test
+    void testNthRootsOfReal() {
+        final Complex z = Complex.ofCartesian(1, 0);
+        for (final int s : new int[] {1, -1}) {
+            for (int n = 1; n <= 100; n++) {
+                final List<Complex> roots = z.nthRoot(s * n);
+                Assertions.assertEquals(n, roots.size());
+                assertEqualsNumerically(1, 0, roots.get(0));
+                if (n % 2 == 0) {
+                    assertEqualsNumerically(-1, 0, roots.get(n / 2));
+                }
+                if (n % 4 == 0) {
+                    assertEqualsNumerically(0, s, roots.get(n / 4));
+                    assertEqualsNumerically(0, -s, roots.get(3 * n / 4));
+                }
+                for (int k = 1; k < n; k++) {
+                    final Complex r = roots.get(k);
+                    Assertions.assertEquals(r.conj().getReal(), roots.get(n - k).getReal());
+                    if (2 * k != n) {
+                        Assertions.assertEquals(r.conj().getImaginary(), roots.get(n - k).getImaginary());
+                    }
+                    // Allow for the rounding of the angle in radians: 3 operations, each to 0.5 ulp(2 pi)
+                    final double theta = s * 2.0 * k / n * pi;
+                    Assertions.assertEquals(Math.cos(theta), r.getReal(), 0x1p-49);
+                    Assertions.assertEquals(Math.sin(theta), r.getImaginary(), 0x1p-49);
+                }
             }
         }
     }
