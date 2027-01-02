@@ -56,6 +56,15 @@ If the output is not quite correct, check for invisible trailing spaces!
     <release version="1.4" date="TBD" description="
 New features, updates and bug fixes.
 ">
+      <action dev="aherbert" type="add" due-to="Alex Herbert" issue="NUMBERS-227">
+        "Complex": Add ofPolarPi, ofCisPi and argPi to support an angle divided by pi.
+      </action>
+      <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-227">
+        "Complex": Update nthRoot to compute the angle of each root divided by pi. Removes
+        the accumulation of rounding error over the roots, and roots on the real or imaginary
+        axis are exact. Roots of infinity on an axis no longer have an infinite part created
+        from the rounding error of the angle; this part is now NaN.
+      </action>
       <action dev="aherbert" type="update" due-to="Alex Herbert" issue="NUMBERS-226">
         "Complex": Update abs to use "StandardMath" hypot and nthRoot to use rootn.
         Improves accuracy by correcting the rounding of the square root, by avoiding

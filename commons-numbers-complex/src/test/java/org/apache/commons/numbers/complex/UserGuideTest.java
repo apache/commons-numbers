@@ -16,6 +16,7 @@
  */
 package org.apache.commons.numbers.complex;
 
+import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -55,5 +56,31 @@ class UserGuideTest {
         Assertions.assertTrue(Double.isFinite(magnitude));
         Assertions.assertTrue(Double.isFinite(argument));
         Assertions.assertTrue(finite);
+    }
+
+    @Test
+    void testComplex3() {
+        Complex c1 = Complex.ofPolarPi(2, 0.5);
+        // c1 == 0 + 2i
+
+        Complex c2 = Complex.ofCisPi(1);
+        // c2 == -1 + 0i
+
+        double angle = c1.argPi();
+        // angle == 0.5
+
+        List<Complex> roots = Complex.ofCartesian(1, 0).nthRoot(4);
+        // roots == 1, i, -1, -i
+
+        Assertions.assertEquals(Complex.ofCartesian(0, 2), c1);
+        Assertions.assertEquals(Complex.ofCartesian(-1, 0), c2);
+        Assertions.assertEquals(0.5, angle);
+        // The sign of zero is not specified in the example
+        double[][] expected = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+        Assertions.assertEquals(expected.length, roots.size());
+        for (int i = 0; i < expected.length; i++) {
+            Assertions.assertEquals(expected[i][0], roots.get(i).getReal(), 0.0);
+            Assertions.assertEquals(expected[i][1], roots.get(i).getImaginary(), 0.0);
+        }
     }
 }
