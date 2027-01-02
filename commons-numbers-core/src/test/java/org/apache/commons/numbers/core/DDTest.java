@@ -1465,8 +1465,8 @@ class DDTest {
 
         final BigDecimal e = bd(x).add(bd(xx)).multiply(bd(y).add(bd(yy)));
         // double-double multiplication should be within 16 eps^2 with eps = 2^-53.
-        // This passes at 4 eps^2
-        TestUtils.assertEquals(e, s, 4 * EPS, msg::get);
+        // This passes at 5 eps^2
+        TestUtils.assertEquals(e, s, 5 * EPS, msg::get);
 
         // Same if reversed
         s = dy.multiply(dx);
@@ -1514,6 +1514,11 @@ class DDTest {
             builder.add(Arguments.of(s.hi(), s.lo(), 0.0, -0.0));
             builder.add(Arguments.of(s.hi(), s.lo(), -0.0, -0.0));
         }
+        // Largest observed errors of multiply: the product is just above a power of 2.
+        // 4.16 eps^2 (random test failure)
+        builder.add(Arguments.of(1.4982451293328223, 1.0571232734899593E-16, 1.3462636215421784, 9.839843017426274E-17));
+        // 4.80 eps^2 (directed search)
+        builder.add(Arguments.of(1.0206824208664218, 1.1094604820117876E-16, 2.004953695571155, 2.1764866235548405E-16));
         return builder.build();
     }
 
